@@ -69,6 +69,7 @@ async function route() {
   // Get started on the sales page always opens a new account, even when someone is signed in.
   if (!status.loggedIn || name === 'reset' || name === 'signup') {
     if (name === 'reset' && status.loggedIn) await call('auth.logout');
+    document.documentElement.classList.remove('light-app');
     root.innerHTML = '';
     return login.render(root, [], app);
   }
@@ -83,6 +84,8 @@ async function route() {
   // Setup only runs the first time. After that, answers are changed in Profile.
   if (done && name === 'build') return app.go('#/profile');
   document.body.classList.toggle('building', name === 'build');
+  // Plum is for the sales page, sign-in and setup. The rest of the app is light and easy on the eyes.
+  document.documentElement.classList.toggle('light-app', name !== 'build');
   // A fresh container per screen, so click handlers from earlier screens never pile up.
   const el = document.createElement('main');
   el.id = 'screen';

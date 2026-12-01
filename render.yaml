@@ -1,0 +1,33 @@
+# Margo on Render (render.com). In Render: New → Blueprint → pick this GitHub repo.
+# It creates one always-on web service with a 1 GB disk for everyone's accounts and data,
+# and redeploys every time main changes on GitHub.
+#
+# Render asks for the values marked sync: false when you create it. Paste them into Render only,
+# never into GitHub or a chat.
+services:
+  - type: web
+    name: margo
+    runtime: node
+    plan: starter            # always on; a disk needs a paid plan
+    region: oregon
+    branch: main
+    autoDeploy: true
+    buildCommand: node --version   # nothing to install: the server uses plain Node
+    startCommand: node app/server/hosted.mjs
+    healthCheckPath: /healthz
+    disk:
+      name: margo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MARGO_DATA
+        value: /var/data
+      - key: ANTHROPIC_API_KEY      # Margo's Claude key
+        sync: false
+      - key: MARGO_PUBLIC_URL       # the site's address, e.g. https://margo.onrender.com (no slash at the end)
+        sync: false
+      # Optional, add later in Render's Environment tab:
+      # LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET  → turns on "Continue with LinkedIn"
+      # RESEND_API_KEY, MARGO_MAIL_FROM             → sends reset and confirm emails

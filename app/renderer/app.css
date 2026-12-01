@@ -58,6 +58,8 @@
   --needs-fill: var(--mist);       /* needs you: mist with a plum night edge */
   --closed-fill: var(--mist);      /* Closed status */
   --on-fill: var(--plum-night);    /* text on any filled tag, note or button */
+  --hilite: var(--plum);           /* hover and current item in side menus */
+  --hilite-ink: var(--lime);
 
   /* old names kept for inline styles in screens; they now point at roles */
   --spark: var(--lime); --spark-deep: var(--standard); --spark-soft: var(--needs-fill); --on-deep: var(--on-act);
@@ -92,6 +94,51 @@
   color: var(--ink);
 }
 
+
+/* ---------- Light app (Emily, November 30) ----------
+   Plum is the signature for the sales page, sign-in and setup. Inside the app the page is eggshell,
+   cards are white with a mist outline (design-system.md section 9), and all text is plum night. */
+html.light-app {
+  --ground: var(--eggshell);
+  --paper: var(--eggshell);
+  --panel: var(--paper-white);
+  --panel-2: var(--eggshell);
+  --line: var(--mist);
+  --line-strong: var(--plum-night);
+  --ink: var(--plum-night);
+  --ink-2: var(--plum-night);
+  --ink-muted: var(--plum);
+  --link: var(--plum-night);
+  --action-hover-edge: var(--plum-night);
+  --standard-hover-edge: var(--plum-night);
+  --tab-active: var(--plum-night);
+  --text: var(--plum-night);
+  --text-on-panel: var(--plum-night);
+  --card: var(--paper-white);
+  --card-edge: var(--mist);
+  --star-edge: var(--plum-night);
+  --hilite: var(--mist);
+  --hilite-ink: var(--plum-night);
+  --spark: var(--plum-night);
+  --good: var(--plum-night); --info: var(--plum-night); --attention: var(--plum-night); --alert: var(--plum-night);
+  color-scheme: light;
+}
+html.light-app :is(.card:not(.quiet), .list, .job, .stat, .modal, .drawer, .choice-list, .scrollx, .dz-group, .fitgrid > div, .mini, .choice-card) {
+  --paper: var(--paper-white);
+  --panel: var(--eggshell);
+  --panel-2: var(--eggshell);
+  --ink-muted: var(--plum);
+}
+html.light-app :is(.card, .list, .job, .stat, .modal, .drawer, .choice-list, .scrollx, .empty, .lane, .checklist, .paper-wrap, .dz-stage, .choice-card, .fitgrid > div) { box-shadow: inset 0 0 0 1.5px var(--card-edge); }
+html.light-app .top { border-bottom-color: var(--mist); }
+html.light-app .mini { box-shadow: inset 0 0 0 1px var(--mist); }
+html.light-app .cs-figure { background: var(--plum-night); color: var(--eggshell); }
+html.light-app .cs-figure .cs-label { color: var(--mist); }
+html.light-app .cs-glance { background: var(--eggshell); box-shadow: inset 0 0 0 1px var(--mist); }
+html.light-app .card .cs-glance { background: var(--eggshell); }
+html.light-app .cs-land { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--mist); }
+html.light-app .cs-section { border-top-color: var(--plum-night); }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 26px; -webkit-font-smoothing: antialiased; }
 html, body { overflow-x: clip; } /* safety net only; layouts must not overflow on their own */
@@ -116,7 +163,7 @@ p { margin: 0; }
 .lede { font-size: 18px; line-height: 28px; color: var(--ink-muted); max-width: 680px; }
 
 /* top bar */
-.top { border-bottom: 1px solid var(--plum); background: var(--ground); position: sticky; top: 0; z-index: 20; }
+.top { border-bottom: 1px solid var(--line); background: var(--ground); position: sticky; top: 0; z-index: 20; }
 .top-in { max-width: 1240px; margin: 0 auto; padding: var(--s3) var(--s6); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); }
 .brand { display: flex; align-items: center; gap: var(--s2); font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: -0.03em; text-decoration: none; color: var(--ink); text-transform: lowercase; }
 .brand svg { animation: twinkle 6s ease-in-out infinite; }
@@ -314,7 +361,7 @@ table.t td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-ali
 .cheat-nav { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 100px); overflow-y: auto; }
 .cheat-nav b { padding: 0 10px 6px; text-transform: uppercase; letter-spacing: .04em; }
 .cheat-nav a { padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 15px; line-height: 20px; border-left: 3px solid transparent; }
-.cheat-nav a:hover, .cheat-nav a.on { border-left-color: var(--lime); background: var(--plum); }
+.cheat-nav a:hover, .cheat-nav a.on { border-left-color: var(--lime); background: var(--hilite); }
 .cheat-body { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .cheat-sec { scroll-margin-top: 90px; min-width: 0; overflow-wrap: anywhere; }
 .cheat-sec h3 { margin: var(--s4) 0 var(--s2); font-size: 17px; }
@@ -347,10 +394,10 @@ table.t td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-ali
 .cs-side nav { display: flex; flex-direction: column; gap: 16px; }
 .cs-group ul { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; display: flex; flex-direction: column; gap: 1px; }
 .cs-side a { display: block; text-decoration: none; color: var(--ink); border-radius: 0 8px 8px 0; }
-.cs-cat { font-weight: 700; font-size: 15px; padding: 6px 10px; border-left: 3px solid var(--lime); background: var(--plum); }
+.cs-cat { font-weight: 700; font-size: 15px; padding: 6px 10px; border-left: 3px solid var(--lime); background: var(--hilite); }
 .cs-cat[aria-current] { background: var(--lime); color: var(--plum-night); }
 .cs-group li a { font-size: 13.5px; line-height: 18px; padding: 5px 10px; }
-.cs-group li a:hover, .cs-group li a[aria-current] { background: var(--plum); color: var(--lime); }
+.cs-group li a:hover, .cs-group li a[aria-current] { background: var(--hilite); color: var(--hilite-ink); }
 .cs-story { display: inline-block; margin: 2px 0 4px 18px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--pink); color: var(--plum-night); }
 .cs-main { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; overflow-wrap: anywhere; }
 .cs-main [id] { scroll-margin-top: 90px; }
@@ -391,8 +438,8 @@ table.t td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-ali
 @media (max-width: 960px) {
   .cs-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .cs-side { position: static; max-height: none; border-right: 0; padding: 0; }
-  .cs-index { background: var(--plum); border-radius: 14px; padding: 12px 14px; }
-  .cs-index > summary { cursor: pointer; padding: 4px 0; font-weight: 700; color: var(--eggshell); }
+  .cs-index { background: var(--panel); border-radius: 14px; padding: 12px 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .cs-index > summary { cursor: pointer; padding: 4px 0; font-weight: 700; color: var(--ink); }
   .cs-index[open] > summary { margin-bottom: 10px; }
   .cs-cat { background: transparent; }
 }
@@ -402,7 +449,7 @@ table.t td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-ali
 .faq details { border-bottom: 1px solid var(--line); }
 .faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s4) 4px; font-size: 18px; line-height: 26px; font-weight: 600; min-height: 44px; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; font-size: 24px; font-weight: 400; line-height: 1; color: var(--lime); flex: 0 0 auto; transition: transform .2s; }
+.faq summary::after { content: "+"; font-size: 24px; font-weight: 400; line-height: 1; color: var(--ink); flex: 0 0 auto; transition: transform .2s; }
 .faq details[open] summary::after { transform: rotate(45deg); }
 .faq summary:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; border-radius: 6px; }
 .faq .help-body { padding: 0 4px var(--s5); }
