@@ -165,24 +165,37 @@ html.light-app .card .card, html.light-app .item { --line: var(--plum); }
 html.light-app .top { border-bottom-color: var(--plum); }
 
 /* More room to breathe inside the app (Emily, Nov 30). */
-html.light-app .page { padding-top: var(--s8); gap: var(--s7); }
-html.light-app .split, html.light-app .split > .main { gap: var(--s7); }
-html.light-app .card { padding: var(--s6) 40px; gap: var(--s5); }
-html.light-app .card.tight { padding: var(--s5) var(--s6); gap: var(--s3); }
-html.light-app .stack { gap: var(--s5); }
-html.light-app .grid { gap: var(--s5); }
-html.light-app .item { padding: var(--s5) var(--s6); gap: var(--s3) var(--s5); }
-html.light-app .list > .list-head { padding: var(--s4) var(--s6); }
-html.light-app .job { padding: var(--s5) var(--s6); gap: var(--s3); }
-html.light-app .note { padding: var(--s4) var(--s5); }
-html.light-app .head { gap: var(--s4) var(--s6); }
-html.light-app h1 { margin-bottom: var(--s3); }
-html.light-app body { line-height: 28px; }
+:is(html.light-app, html.dark-app) .page { padding-top: var(--s8); gap: var(--s7); }
+:is(html.light-app, html.dark-app) .split, :is(html.light-app, html.dark-app) .split > .main { gap: var(--s7); }
+:is(html.light-app, html.dark-app) .card { padding: var(--s6) 40px; gap: var(--s5); }
+:is(html.light-app, html.dark-app) .card.tight { padding: var(--s5) var(--s6); gap: var(--s3); }
+:is(html.light-app, html.dark-app) .stack { gap: var(--s5); }
+:is(html.light-app, html.dark-app) .grid { gap: var(--s5); }
+:is(html.light-app, html.dark-app) .item { padding: var(--s5) var(--s6); gap: var(--s3) var(--s5); }
+:is(html.light-app, html.dark-app) .list > .list-head { padding: var(--s4) var(--s6); }
+:is(html.light-app, html.dark-app) .job { padding: var(--s5) var(--s6); gap: var(--s3); }
+:is(html.light-app, html.dark-app) .note { padding: var(--s4) var(--s5); }
+:is(html.light-app, html.dark-app) .head { gap: var(--s4) var(--s6); }
+:is(html.light-app, html.dark-app) h1 { margin-bottom: var(--s3); }
+:is(html.light-app, html.dark-app) body { line-height: 28px; }
 @media (max-width: 640px) {
-  html.light-app .page { padding: var(--s6) var(--s4) var(--s7); gap: var(--s6); }
-  html.light-app .card { padding: var(--s5) var(--s5); }
-  html.light-app .item, html.light-app .job { padding: var(--s4) var(--s5); }
+  :is(html.light-app, html.dark-app) .page { padding: var(--s6) var(--s4) var(--s7); gap: var(--s6); }
+  :is(html.light-app, html.dark-app) .card { padding: var(--s5) var(--s5); }
+  :is(html.light-app, html.dark-app) .item, :is(html.light-app, html.dark-app) .job { padding: var(--s4) var(--s5); }
 }
+
+/* Dark app (a choice in Account or the top bar): the plum look, toned down. No lime; eggshell is the main button, pink the one small accent. */
+html.dark-app { --lime: var(--mist); --action: var(--eggshell); --action-hover-edge: var(--eggshell); --good-fill: var(--mist); --hilite: var(--plum); --hilite-ink: var(--pink); }
+html.dark-app .nav .count { background: var(--pink); }
+html.dark-app .btn.secondary { background: transparent; color: var(--eggshell); border-color: var(--eggshell); }
+html.dark-app .btn.secondary:hover { background: var(--eggshell); color: var(--plum-night); }
+html.dark-app :is(.card, .list, .job, .stat, .modal) .btn.secondary { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.dark-app :is(.card, .list, .job, .stat, .modal) .btn.secondary:hover { background: var(--plum-night); color: var(--eggshell); }
+html.dark-app .card .btn.primary, html.dark-app .list .btn.primary, html.dark-app .modal .btn.primary { background: var(--plum-night); color: var(--eggshell); }
+html.dark-app .btn.primary:hover { color: var(--eggshell); }
+.theme-btn { text-decoration: none; }
+@media (max-width: 640px) { .theme-btn { display: none; } } /* on phones the choice lives in Account */
+[data-theme-pick][aria-pressed="true"] { background: var(--plum-night); color: var(--eggshell); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 26px; -webkit-font-smoothing: antialiased; }

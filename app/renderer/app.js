@@ -23,6 +23,16 @@ export const app = {
   go(hash) { if (location.hash === hash) route(); else location.hash = hash; },
   openChat(jobId, starter) { chat.open({ jobId, app, starter }); },
 };
+// Light or dark inside the app. Remembered in this browser; light unless someone picks dark.
+app.theme = () => { try { return localStorage.getItem('margo-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } };
+app.applyTheme = (inside) => {
+  const dark = app.theme() === 'dark', h = document.documentElement.classList;
+  h.toggle('light-app', inside && !dark); h.toggle('dark-app', inside && dark);
+  const b = document.querySelector('.theme-btn');
+  if (b) { b.textContent = dark ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode'); }
+  document.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.themePick === app.theme())));
+};
+app.setTheme = (t) => { try { localStorage.setItem('margo-theme', t); } catch {} app.applyTheme(!document.body.classList.contains('building')); };
 window.margo = app; window.margot = app; window.appWizard = app; // old names kept for the extension and tests
 
 function shell() {
@@ -30,12 +40,14 @@ function shell() {
 <header class="top"><div class="top-in">
   <a class="brand" href="#/journey" aria-label="Margo, home">${sparkle(18)}margo</a>
   <nav class="nav" aria-label="Main"></nav>
+  <button class="btn small theme-btn" data-act="theme" aria-label="Switch to dark mode">Dark mode</button>
   <button class="ask" data-act="chat">${sparkle(12)}Ask Margo</button>
   <button class="btn small logout" data-act="me">Log out</button>
 </div></header>
 <main id="screen"></main>`;
   on(root.querySelector('.top'), {
     chat: () => app.openChat(currentJobId()),
+    theme: () => app.setTheme(app.theme() === 'dark' ? 'light' : 'dark'),
     me: () => { if (confirm('Log out of Margo?')) call('auth.logout').then(() => app.go('#/login')); },
   });
 }
@@ -69,7 +81,7 @@ async function route() {
   // Get started on the sales page always opens a new account, even when someone is signed in.
   if (!status.loggedIn || name === 'reset' || name === 'signup') {
     if (name === 'reset' && status.loggedIn) await call('auth.logout');
-    document.documentElement.classList.remove('light-app');
+    document.documentElement.classList.remove('light-app', 'dark-app');
     root.innerHTML = '';
     return login.render(root, [], app);
   }
@@ -85,7 +97,7 @@ async function route() {
   if (done && name === 'build') return app.go('#/profile');
   document.body.classList.toggle('building', name === 'build');
   // Plum is for the sales page, sign-in and setup. The rest of the app is light and easy on the eyes.
-  document.documentElement.classList.toggle('light-app', name !== 'build');
+  app.applyTheme(name !== 'build');
   // A fresh container per screen, so click handlers from earlier screens never pile up.
   const el = document.createElement('main');
   el.id = 'screen';

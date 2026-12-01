@@ -16,9 +16,12 @@ ${a.hasPassword ? `<form class="stack" id="pw" novalidate>
 <label class="field">New password<input type="password" name="next" autocomplete="new-password" required minlength="8"><span class="tiny muted" style="font-weight:400">At least 8 characters. This logs you out everywhere else.</span></label>
 <div class="note alert hidden" role="alert"></div>
 <div class="row"><button class="btn primary" type="submit">Save new password</button></div></form>` : ''}</section>
+<section class="card"><h2>Look</h2><p class="muted small">Light is easier to read in the day. Dark is easier on the eyes at night. This browser remembers your choice.</p>
+<div class="row"><button class="btn secondary" data-act="theme" data-theme-pick="light">Light</button><button class="btn secondary" data-act="theme" data-theme-pick="dark">Dark</button></div></section>
 <section class="card quiet"><h2>Log out</h2><p class="muted small">You can log back in any time.</p><div class="row"><button class="btn secondary" data-act="logout">Log out</button></div></section></div>`;
     const el = root;
-    on(el, { logout: () => call('auth.logout').then(() => app.go('#/login')), resend: (b) => act(b, async () => { const r = await call('auth.resendVerify'); const d = el.querySelector('#devlink'); if (r.devLink && d) { d.innerHTML = `Email isn’t set up yet, so here’s the link: <a href="${esc(r.devLink)}">confirm my email</a>.`; d.classList.remove('hidden'); } }, { done: 'Sent. Check your email.' }) });
+    on(el, { theme: (b) => app.setTheme(b.dataset.themePick), logout: () => call('auth.logout').then(() => app.go('#/login')), resend: (b) => act(b, async () => { const r = await call('auth.resendVerify'); const d = el.querySelector('#devlink'); if (r.devLink && d) { d.innerHTML = `Email isn’t set up yet, so here’s the link: <a href="${esc(r.devLink)}">confirm my email</a>.`; d.classList.remove('hidden'); } }, { done: 'Sent. Check your email.' }) });
+    app.applyTheme(true);
     const f = el.querySelector('#pw');
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
