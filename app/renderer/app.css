@@ -99,8 +99,13 @@
    Plum is the signature for the sales page, sign-in and setup. Inside the app the page is eggshell,
    cards are white with a mist outline (design-system.md section 9), and all text is plum night. */
 html.light-app {
-  --ground: var(--eggshell);
-  --paper: var(--eggshell);
+  /* Pared down (Emily, Nov 30): white page, white outlined boxes, no lime. Plum night is the one accent. */
+  --lime: var(--mist);
+  --action: var(--plum-night);
+  --on-act: var(--eggshell);
+  --good-fill: var(--eggshell);
+  --ground: var(--paper-white);
+  --paper: var(--paper-white);
   --panel: var(--paper-white);
   --panel-2: var(--eggshell);
   --line: var(--mist);
@@ -117,7 +122,7 @@ html.light-app {
   --card: var(--paper-white);
   --card-edge: var(--mist);
   --star-edge: var(--plum-night);
-  --hilite: var(--mist);
+  --hilite: var(--eggshell);
   --hilite-ink: var(--plum-night);
   --spark: var(--plum-night);
   --good: var(--plum-night); --info: var(--plum-night); --attention: var(--plum-night); --alert: var(--plum-night);
@@ -138,6 +143,41 @@ html.light-app .cs-glance { background: var(--eggshell); box-shadow: inset 0 0 0
 html.light-app .card .cs-glance { background: var(--eggshell); }
 html.light-app .cs-land { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--mist); }
 html.light-app .cs-section { border-top-color: var(--plum-night); }
+
+/* Pared-down light app: one dark button, quiet outlined secondary, plum night where lime used to be. */
+html.light-app .btn.primary { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
+html.light-app .btn.primary:hover { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.light-app .btn.secondary, html.light-app .ask { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.light-app .btn.secondary:hover, html.light-app .ask:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
+html.light-app .nav .count { background: var(--plum-night); color: var(--eggshell); }
+html.light-app .tag.good, html.light-app .tag.new { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--plum-night); }
+html.light-app .note { background: var(--eggshell); }
+html.light-app .cheat-nav a:hover, html.light-app .cheat-nav a.on { border-left-color: var(--plum-night); border-bottom-color: var(--plum-night); }
+html.light-app .cs-cat { border-left-color: var(--plum-night); background: var(--paper-white); }
+html.light-app .cs-cat[aria-current], html.light-app .cs-flagbox.good, html.light-app .cs-step.first { background: var(--eggshell); }
+html.light-app .rv-line.approved { box-shadow: inset 0 0 0 2px var(--plum-night); }
+html.light-app .faq summary:focus-visible { outline-color: var(--plum-night); }
+html.light-app .lane { background: var(--paper-white); }
+
+/* More room to breathe inside the app (Emily, Nov 30). */
+html.light-app .page { padding-top: var(--s8); gap: var(--s7); }
+html.light-app .split, html.light-app .split > .main { gap: var(--s7); }
+html.light-app .card { padding: var(--s6) 40px; gap: var(--s5); }
+html.light-app .card.tight { padding: var(--s5) var(--s6); gap: var(--s3); }
+html.light-app .stack { gap: var(--s5); }
+html.light-app .grid { gap: var(--s5); }
+html.light-app .item { padding: var(--s5) var(--s6); gap: var(--s3) var(--s5); }
+html.light-app .list > .list-head { padding: var(--s4) var(--s6); }
+html.light-app .job { padding: var(--s5) var(--s6); gap: var(--s3); }
+html.light-app .note { padding: var(--s4) var(--s5); }
+html.light-app .head { gap: var(--s4) var(--s6); }
+html.light-app h1 { margin-bottom: var(--s3); }
+html.light-app body { line-height: 28px; }
+@media (max-width: 640px) {
+  html.light-app .page { padding: var(--s6) var(--s4) var(--s7); gap: var(--s6); }
+  html.light-app .card { padding: var(--s5) var(--s5); }
+  html.light-app .item, html.light-app .job { padding: var(--s4) var(--s5); }
+}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 26px; -webkit-font-smoothing: antialiased; }
