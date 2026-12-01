@@ -120,9 +120,9 @@ html.light-app {
   --text: var(--plum-night);
   --text-on-panel: var(--plum-night);
   --card: var(--paper-white);
-  --card-edge: var(--mist);
+  --card-edge: var(--plum);
   --star-edge: var(--plum-night);
-  --hilite: var(--eggshell);
+  --hilite: var(--pink);
   --hilite-ink: var(--plum-night);
   --spark: var(--plum-night);
   --good: var(--plum-night); --info: var(--plum-night); --attention: var(--plum-night); --alert: var(--plum-night);
@@ -136,19 +136,19 @@ html.light-app :is(.card:not(.quiet), .list, .job, .stat, .modal, .drawer, .choi
 }
 html.light-app :is(.card, .list, .job, .stat, .modal, .drawer, .choice-list, .scrollx, .empty, .lane, .checklist, .paper-wrap, .dz-stage, .choice-card, .fitgrid > div) { box-shadow: inset 0 0 0 1.5px var(--card-edge); }
 html.light-app .top { border-bottom-color: var(--mist); }
-html.light-app .mini { box-shadow: inset 0 0 0 1px var(--mist); }
+html.light-app .mini { box-shadow: inset 0 0 0 1px var(--plum); }
 html.light-app .cs-figure { background: var(--plum-night); color: var(--eggshell); }
 html.light-app .cs-figure .cs-label { color: var(--mist); }
-html.light-app .cs-glance { background: var(--eggshell); box-shadow: inset 0 0 0 1px var(--mist); }
+html.light-app .cs-glance { background: var(--eggshell); box-shadow: inset 0 0 0 1px var(--plum); }
 html.light-app .card .cs-glance { background: var(--eggshell); }
-html.light-app .cs-land { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--mist); }
+html.light-app .cs-land { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--plum); }
 html.light-app .cs-section { border-top-color: var(--plum-night); }
 
 /* Pared-down light app: one dark button, quiet outlined secondary, plum night where lime used to be. */
 html.light-app .btn.primary { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 html.light-app .btn.primary:hover { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
-html.light-app .btn.secondary, html.light-app .ask { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
-html.light-app .btn.secondary:hover, html.light-app .ask:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
+html.light-app .btn.secondary { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.light-app .btn.secondary:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 html.light-app .nav .count { background: var(--plum-night); color: var(--eggshell); }
 html.light-app .tag.good, html.light-app .tag.new { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--plum-night); }
 html.light-app .note { background: var(--eggshell); }
@@ -158,6 +158,11 @@ html.light-app .cs-cat[aria-current], html.light-app .cs-flagbox.good, html.ligh
 html.light-app .rv-line.approved { box-shadow: inset 0 0 0 2px var(--plum-night); }
 html.light-app .faq summary:focus-visible { outline-color: var(--plum-night); }
 html.light-app .lane { background: var(--paper-white); }
+/* Pink is the one small accent inside the app: Ask Margo, the current item in side menus, and status tags. Never big fills. */
+html.light-app .ask { background: var(--pink); color: var(--plum-night); border-color: var(--plum-night); }
+html.light-app .ask:hover { background: var(--plum-night); color: var(--pink); }
+html.light-app .card .card, html.light-app .item { --line: var(--plum); }
+html.light-app .top { border-bottom-color: var(--plum); }
 
 /* More room to breathe inside the app (Emily, Nov 30). */
 html.light-app .page { padding-top: var(--s8); gap: var(--s7); }
