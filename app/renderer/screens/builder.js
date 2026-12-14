@@ -50,7 +50,7 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
 
   { id: 'fit', ask: 'Add 2 to 4 jobs that suit your background.', help: 'Real postings you’d apply to tomorrow. The more you add, the better we match. For each one, paste the link, paste the description or upload a file. Any one of those is enough.',
     body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
-    next(el, st) { if (st.fit.length < 2) { toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
+    async next(el, st) { const added = await (el.__commitAll?.() || 0); if (st.fit.length + added < 2) { if (added) el.__repaint?.(); toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
 
   { id: 'reach', ask: 'Add an aspirational job.', help: 'One you’d love that feels like a stretch: more senior, a new field, a dream company. It helps us shape what we’re aiming for, and we’ll show you a few like it, not a flood.', skip: 'Skip this one',
     body: (st) => jobAdder(st.reach, 'reach', 1), mount: (el, st, ui) => wireAdder(el, 'reach', ui), leave: () => call('builder.prepareWants').catch(() => {}) },
@@ -430,17 +430,18 @@ ${section('How Margo works for you', [
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
 let fitExtra = 0;
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
+const blockedName = (u) => (u.match(/linkedin|indeed|glassdoor|ziprecruiter/i)?.[0] || '').toLowerCase().replace('linkedin', 'LinkedIn').replace('indeed', 'Indeed').replace('glassdoor', 'Glassdoor').replace('ziprecruiter', 'ZipRecruiter');
 // One job: paste the link, paste the description, or upload a file. Any one is enough.
 function postingCard(n, panel) {
   return `<div class="card tight stack adder" data-slot ${panel ? `data-panel="${panel}"` : ''}>
 ${n ? `<h3>Job ${n}</h3>` : ''}
 <label class="field">Paste the link<input type="url" class="job-url" placeholder="https://…"></label>
-<div class="note hidden job-warn" role="status">That site doesn’t let us open its job pages. Keep the link, and paste the job description below too.</div>
+<div class="note hidden job-warn" role="status"></div>
 <div class="or" aria-hidden="true"><span>or</span></div>
-<label class="field">Paste the job description<textarea class="job-text" placeholder="Copy and paste the whole posting" style="min-height:110px"></textarea></label>
+<label class="field">Paste the job description<textarea class="job-text" placeholder="Copy and paste the whole posting" style="min-height:86px"></textarea></label>
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr job-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
-<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">Add ${n ? `job ${n}` : 'this job'}</button></div></div>`;
+${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : '<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">Add this job</button></div>'}</div>`;
 }
 const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : x.fromMemory ? 'From memory' : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`;
 
@@ -475,7 +476,31 @@ function wireAdder(el, kind, ui) {
     try { await add({ file }); ui.repaint(); } catch (ex) { toast(ex.message, true); }
   }));
   // Only warn about LinkedIn, Indeed and the like when someone actually pastes one of their links.
-  el.querySelectorAll('.job-url').forEach((u) => u.addEventListener('input', () => u.closest('[data-slot]').querySelector('.job-warn').classList.toggle('hidden', !BLOCKED.test(u.value))));
+  el.querySelectorAll('.job-url').forEach((u) => u.addEventListener('input', () => {
+    const w = u.closest('[data-slot]').querySelector('.job-warn'), site = blockedName(u.value);
+    w.classList.toggle('hidden', !site);
+    if (site) w.innerHTML = `${site} doesn’t let us open its job pages. <a href="https://my.greenhouse.io" target="_blank" rel="noopener">Find the same job on Greenhouse</a> and paste that link instead, or paste the description below.`;
+  }));
+  // Numbered cards (jobs that suit you) add themselves: a readable link as soon as it's pasted, a description when they move on.
+  const commit = async (card) => {
+    if (card.dataset.busy) return true;
+    const url = card.querySelector('.job-url').value.trim(), text = card.querySelector('.job-text').value.trim();
+    if (!text && (!url || BLOCKED.test(url))) return false;
+    if (!text && !/^(https?:\/\/)?[^\s.]+\.[^\s]+$/.test(url)) return false;
+    const st = card.querySelector('.job-status');
+    card.dataset.busy = '1'; if (st) st.textContent = 'Reading the job…';
+    try { await add({ url, text }); return true; }
+    catch (ex) { if (st) st.textContent = ''; toast(ex.message, true); return false; }
+    finally { delete card.dataset.busy; }
+  };
+  const numbered = [...el.querySelectorAll('[data-slot]')].filter((c) => c.querySelector('.job-status'));
+  for (const card of numbered) {
+    card.querySelector('.job-url').addEventListener('change', async () => { if (await commit(card)) ui.repaint(); });
+    card.querySelector('.job-text').addEventListener('change', async () => { if (card.querySelector('.job-text').value.trim().length >= 80 && await commit(card)) ui.repaint(); });
+  }
+  // Continue adds anything still sitting in a card.
+  el.__repaint = ui.repaint;
+  el.__commitAll = async () => { let n = 0; for (const card of numbered) if (await commit(card)) n += 1; return n; };
   on(el, {
     morejob: () => { fitExtra += 1; ui.repaint(); },
     addjob: (b) => act(b, async () => {
