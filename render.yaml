@@ -28,6 +28,10 @@ services:
         sync: false
       - key: MARGO_PUBLIC_URL       # the site's address, e.g. https://margo.onrender.com (no slash at the end)
         sync: false
+      - key: MARGO_ADMINS           # your email: you see the Owner page and can sign up without an invite
+        sync: false
+      - key: MARGO_SIGNUP           # invite (only invited people can sign up) or open
+        value: invite
       # Optional, add later in Render's Environment tab:
       # LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET  → turns on "Continue with LinkedIn"
       # RESEND_API_KEY, MARGO_MAIL_FROM             → sends reset and confirm emails
