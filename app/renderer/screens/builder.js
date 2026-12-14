@@ -121,6 +121,9 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
   { id: 'writing', ask: 'Let’s build your writing voice.', help: 'We want everything we write to sound like you on a good day. Share a few things you wrote in your own words: a long email to a friend, a LinkedIn post, a note to a coworker. Casual is good. That’s where your voice lives. We only use it to learn how you write.',
     body: (st) => {
       const mine = st.voice.samples.filter((x) => x.kind !== 'letter');
+      // "I don't have writing samples": show only the dials, with a way back.
+      if (!mine.length && writingDials) return `<div class="card tight stack" id="wdials"><h3>Let’s set your voice by hand</h3><p class="small muted">Slide each one to where you naturally land. You can fine-tune it any time in Profile.</p>${VOICE_DIALS.map(([k, l, r]) => `<div class="dial"><span class="l">${l}</span><input type="range" min="0" max="4" step="1" value="${st.voice.dials?.[k] ?? 2}" data-dial="${k}" aria-label="${l} to ${r}"><span>${r}</span></div>`).join('')}</div>
+<div class="row"><button class="btn" data-act="nosamples">Actually, I have something I wrote</button></div>`;
       const open = Math.max(mine.length ? 0 : 1, 0) + writingExtra;
       const words = (t) => String(t || '').split(/\s+/).filter(Boolean).length;
       return `<div class="row"><b>${mine.length} added</b><span class="small muted">${mine.length >= 3 ? 'Lovely. Add more if you like.' : '3 is the sweet spot. Add as many as you like; the more we read, the more it sounds like you.'}</span></div>
@@ -130,8 +133,7 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr w-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word, text or a screenshot</span></div>
 <p class="small w-status" role="status" aria-live="polite"></p></div>`).join('')}
-<div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : `<button class="btn" data-act="nosamples" aria-expanded="${writingDials}">I don’t have writing samples</button>`}</div>
-${!mine.length && writingDials ? `<div class="card tight stack" id="wdials"><h3>Then let’s set your voice by hand</h3><p class="small muted">Slide each one to where you naturally land. You can fine-tune it any time in Profile.</p>${VOICE_DIALS.map(([k, l, r]) => `<div class="dial"><span class="l">${l}</span><input type="range" min="0" max="4" step="1" value="${st.voice.dials?.[k] ?? 2}" data-dial="${k}" aria-label="${l} to ${r}"><span>${r}</span></div>`).join('')}</div>` : ''}`;
+<div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : '<button class="btn" data-act="nosamples">I don’t have writing samples</button>'}</div>`;
     },
     mount(el, st, ui) {
       const save = async (card) => {
