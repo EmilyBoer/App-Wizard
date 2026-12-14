@@ -4,8 +4,8 @@
 import { id } from './store.mjs';
 import { payLabel } from './match.mjs';
 
-export const STATUSES = ['found', 'saved', 'ready', 'applied', 'interviewing', 'offer', 'rejected', 'skipped', 'closed'];
-export const STATUS_LABEL = { found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' };
+export const STATUSES = ['found', 'saved', 'ready', 'applied', 'interviewing', 'offer', 'negotiating', 'rejected', 'skipped', 'closed'];
+export const STATUS_LABEL = { found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', negotiating: 'Negotiating', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' };
 
 const key = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 

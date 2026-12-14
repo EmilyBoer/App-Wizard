@@ -124,6 +124,6 @@ export const VERDICT = { strong: ['Strong match', 'good'], good: ['Good match', 
 export const BUCKET = { strong: ['Strong', 'good'], good: ['Good', 'info'], maybe: ['Maybe', 'att'], weak: ['Weak', 'muted'] };
 // Tags: mist by default, pink = needs you, lime = good news, plum night = closed.
 // Status tags borrow the button colors (design-system.md): New lime, Applied pink, Interview plum night, Closed mist.
-export const STATUS_TAG = { found: 'new', saved: 'new', ready: 'new', applied: 'applied', interviewing: 'interview', offer: 'interview', rejected: 'closed', skipped: 'closed', closed: 'closed' };
+export const STATUS_TAG = { found: 'new', saved: 'new', ready: 'new', applied: 'applied', interviewing: 'interview', offer: 'interview', negotiating: 'interview', rejected: 'closed', skipped: 'closed', closed: 'closed' };
 
 export function working(text) { return `<div class="working"><span class="spin"></span>${esc(text)}</div>`; }

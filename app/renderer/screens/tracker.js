@@ -6,11 +6,11 @@ export async function render(root, _p, app, name) {
   let filter = 'all';
   const paint = async () => {
     const { list, statuses, labels } = await call('tracker.list');
-    const active = ['saved', 'ready', 'applied', 'interviewing', 'offer'];
+    const active = ['saved', 'ready', 'applied', 'interviewing', 'offer', 'negotiating'];
     // Found, skipped and closed jobs stay out of Your journey; it's the jobs you're acting on.
     const everything = [...active, 'rejected'];
     const shown = list.filter((t) => (filter === 'all' ? everything.includes(t.status) : filter === 'active' ? active.includes(t.status) : t.status === filter));
-    const FILTERS = ['all', 'active', 'ready', 'applied', 'interviewing', 'offer', 'rejected'];
+    const FILTERS = ['all', 'ready', 'applied', 'interviewing', 'offer', 'negotiating', 'rejected'];
     const today = new Date().toISOString().slice(0, 10);
     root.innerHTML = `<div class="${embedded ? 'stack' : 'page'}">
 <div class="head"><div>${embedded ? '<h2>Your journey</h2>' : '<h1>Your journey</h1>'}<p class="muted small">Every job you’ve saved, applied to or heard back from, with the exact files you sent.</p></div>

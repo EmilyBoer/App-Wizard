@@ -96,6 +96,18 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return { account: session.account, fresh: true };
     },
     // Developer skip inside setup: marks setup finished for whoever is signed in. Keeps their answers.
+    // Shortcut to the setup wizard (dev only): a blank "Setup Preview" account, wiped and started fresh on every visit.
+    'dev.wizard': () => {
+      if (!devMode) throw new UserError('That only works when Margo runs on your own computer.');
+      const W = { name: 'Setup Preview', email: 'setup-preview@margo.local' };
+      if (!accounts.list().some((x) => x.email === W.email)) accounts.create({ ...W, password: crypto.randomBytes(18).toString('base64url') });
+      const acct = accounts.public(accounts.list().find((x) => x.email === W.email));
+      fs.rmSync(path.join(base, 'users', acct.id), { recursive: true, force: true });
+      setLogin(acct);
+      store().update('profile', (p) => { p.contact = { name: W.name, email: W.email }; });
+      store().set('setup', { step: 2, done: [1] });
+      return true;
+    },
     'dev.finishSetup': () => {
       if (!devMode) throw new UserError('That only works when Margo runs on your own computer.');
       if (!session) throw new UserError('Please log in.');
@@ -459,7 +471,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
         hasResume, profileBuilt: p.roles.length > 0,
         profileStale: hasResume && mats.some((m) => ['resume', 'linkedin', 'review', 'portfolio'].includes(m.kind) && !m.inProfile),
         profile: { contact: p.contact, summary: p.summary || '', roles: p.roles.map((r) => ({ title: r.title, company: r.company, start: r.start, end: r.end, results: r.bullets.length })), skills: p.skills.map((x) => x.name), years: yearsOfExperience(p), checks: pendingCount(p) },
-        interviewed: [...by('interviewed'), ...s.get('tracker').list.filter((t) => ['interviewing', 'offer'].includes(t.status) && !w.examples.some((e) => e.kind === 'interviewed' && String(e.company).toLowerCase() === String(t.company).toLowerCase())).map((t) => ({ id: t.id, title: t.title, company: t.company, fromJourney: true }))],
+        interviewed: [...by('interviewed'), ...s.get('tracker').list.filter((t) => ['interviewing', 'offer', 'negotiating'].includes(t.status) && !w.examples.some((e) => e.kind === 'interviewed' && String(e.company).toLowerCase() === String(t.company).toLowerCase())).map((t) => ({ id: t.id, title: t.title, company: t.company, fromJourney: true }))],
         fit: by('fit'), reach: by('reach'),
         letterWhen: settings.letterWhen || 'always',
         voice: { samples: s.get('voice').samples.map((x) => ({ id: x.id, name: x.name, kind: x.kind || 'writing', words: String(x.text || '').split(/\s+/).length })), sampleLine: s.get('voice').sampleLine || '', useResume: Boolean(s.get('voice').useResume) },
@@ -634,7 +646,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'tracker.addManual': (f) => { const t = store().get('tracker'); const r = addToTracker(t, { ...f, source: 'manual' }, { status: f.status || 'applied' }); if (f.status === 'applied') setStatus(t, r.entry.id, 'applied'); store().set('tracker', t); return r; },
     'tracker.status': ({ id: tid, status, note }) => {
       const t = store().get('tracker'); const e = setStatus(t, tid, status, note); store().set('tracker', t);
-      if (['applied', 'interviewing', 'offer'].includes(status)) { const l = store().get('learning'); recordEvent(l, { type: 'job', value: status === 'applied' ? 'applied' : 'interview', title: e.title, company: e.company }); store().set('learning', l); }
+      if (['applied', 'interviewing', 'offer', 'negotiating'].includes(status)) { const l = store().get('learning'); recordEvent(l, { type: 'job', value: status === 'applied' ? 'applied' : 'interview', title: e.title, company: e.company }); store().set('learning', l); }
       return e;
     },
     'tracker.update': ({ id: tid, ...patch }) => store().update('tracker', (t) => { const e = t.list.find((x) => x.id === tid); if (e) for (const k of ['notes', 'salary', 'location', 'url']) if (k in patch) e[k] = patch[k]; }),

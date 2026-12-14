@@ -49,7 +49,7 @@ export async function render(root, _params, app) {
       <div class="big-line">Apply on autopilot,<br>in <span class="accent-word" style="text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:4px;text-underline-offset:6px">your</span> voice.</div>
       <p style="font-size:18px;line-height:28px">An AI extension of you that finds the right jobs, rewrites your application in your voice, and preps you for interviews using everything it learned along the way. All you have to do is press send.</p>
     </div>
-    <p class="small muted">${status.hosted ? 'Your account and everything in it are private to you.' : 'Everything stays on this computer.'}</p>
+    ${status.hosted ? '<p class="small muted">Your account and everything in it are private to you.</p>' : ''}
   </section>
   <section class="form">
     <h1>${title[mode]}</h1>
@@ -68,7 +68,6 @@ export async function render(root, _params, app) {
       <button class="btn link" data-mode="${mode === 'login' ? 'create' : 'login'}">${mode === 'login' ? 'Create an account' : mode === 'create' ? 'Log in' : 'Back to log in'}</button></p>
     ${status.dev ? `<div class="dev-skip">
       <button type="button" class="btn link small" data-dev>Developer skip</button>
-      <span class="tiny muted">Only on your own computer. Opens a sample account with setup done.</span>
     </div>` : ''}
   </section>
 </div>`;

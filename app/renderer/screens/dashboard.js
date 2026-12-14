@@ -12,7 +12,7 @@ export async function render(root, _p, app) {
     const weak = unrated.length - fresh.length;
     const ready = tr.list.filter((t) => t.status === 'ready');
     const pipeline = tr.list.filter((t) => ['saved', 'ready'].includes(t.status));
-    const applied = tr.list.filter((t) => ['applied', 'interviewing', 'offer'].includes(t.status));
+    const applied = tr.list.filter((t) => ['applied', 'interviewing', 'offer', 'negotiating'].includes(t.status));
     const name = (o.account?.name || '').split(' ')[0];
     const hour = new Date().getHours();
     root.innerHTML = `<div class="page">
@@ -85,4 +85,4 @@ ${fresh.length ? `<div class="grid">${fresh.slice(0, 24).map((j) => jobCard(j)).
   });
   await paint();
 }
-const tr_label = (s) => ({ found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' })[s] || s;
+const tr_label = (s) => ({ found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', negotiating: 'Negotiating', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' })[s] || s;

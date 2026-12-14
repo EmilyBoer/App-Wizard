@@ -92,4 +92,4 @@ export async function render(root, [jobId, then], app) {
   if (then === 'draft') { history.replaceState(null, '', `#/job/${encodeURIComponent(jobId)}`); root.querySelector('.btn.primary[data-act="make"]')?.click(); }
 }
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
-const trLabel = (s) => ({ found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' })[s] || s;
+const trLabel = (s) => ({ found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', negotiating: 'Negotiating', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' })[s] || s;

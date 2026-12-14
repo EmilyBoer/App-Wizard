@@ -77,6 +77,13 @@ async function route() {
     if (ok) toast('Thanks, your email is confirmed.');
     history.replaceState(null, '', location.pathname + location.search + '#/');
   }
+  // Shortcut for building the setup wizard (dev only): #/wizard opens it fresh every time.
+  if (name === 'wizard') {
+    const ok = await call('dev.wizard').then(() => true, () => false);
+    history.replaceState(null, '', location.pathname + location.search + (ok ? '#/build' : '#/'));
+    if (ok) { root.innerHTML = ''; }
+    return route();
+  }
   const status = await call('auth.status').catch(() => ({ loggedIn: false }));
   // Get started on the sales page always opens a new account, even when someone is signed in.
   if (!status.loggedIn || name === 'reset' || name === 'signup') {
