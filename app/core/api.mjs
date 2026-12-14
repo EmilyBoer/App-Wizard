@@ -681,11 +681,9 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const match = j.match || await methods['jobs.explain']({ id: jobId });
       progress('docs', 'Tailoring your resume…');
       const resume = await ai.tailorResume(c, { profile, want, voice, job: j, match, edits: writingEdits(s.get('learning')), limits: { yearsBack: design.yearsBack } });
-      // Cover letters: always, only when the posting asks, or never (their choice in setup).
-      const when = s.get('settings').letterWhen || 'always';
-      const wantLetter = when === 'always' || (when === 'asked' && /cover letter/i.test(j.description || ''));
-      let letter = null;
-      if (wantLetter) { progress('docs', 'Writing your cover letter…'); letter = await ai.writeLetter(c, { profile, voice, job: j, match, want }); }
+      // Every application gets a cover letter (Emily, Dec 13): it's ready if the form has a place for one.
+      progress('docs', 'Writing your cover letter…');
+      const letter = await ai.writeLetter(c, { profile, voice, job: j, match, want });
       const version = s.get('documents').list.filter((d) => d.jobId === jobId && d.kind === 'resume').length + 1;
       const name = profile.contact?.name;
       const rdoc = { id: id('d_'), jobId, kind: 'resume', version, created: now().toISOString(), data: resume, cuts: [], file: fileName(name, 'Resume', j), checks: resume.checks, status: 'draft', company: j.company, title: j.title };

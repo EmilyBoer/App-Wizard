@@ -162,10 +162,9 @@ ${!mine.length && writingDials ? `<div class="card tight stack" id="wdials"><h3>
     } },
 
   { id: 'letters', ask: 'Got a cover letter you’re proud of?', help: 'Drop in one or two you’ve sent. We’ll learn how you open, how you tell a story and how you sign off, so the letters we write sound like yours.', skip: 'I don’t have one',
-    body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); const when = st.letterWhen || 'always'; return `<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
+    body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); return `<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
 <div class="row"><button class="btn secondary" data-act="addl" data-busy="Saving…">Add this</button><label class="btn">Or choose a file<input type="file" class="sr" id="lfile" accept=".pdf,.docx,.txt,.md"></label></div></div>
-${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${x.words} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-<div class="card tight stack-s"><b>When should we write a cover letter?</b>${[['always', 'For every application'], ['asked', 'Only when the posting asks for one'], ['never', 'Never']].map(([v, l]) => radio('lwhen', v, l, when === v)).join('')}</div>`; },
+${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}`; },
     mount(el, st, ui) {
       el.querySelector('#lfile').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { await call('voice.addFile', { file, kind: 'letter' }); ui.repaint(); } catch (ex) { toast(ex.message, true); } };
       on(el, {
@@ -176,7 +175,6 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
     async next(el) {
       const t = el.querySelector('#ltext').value.trim();
       if (t) await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' });
-      await call('settings.save', { letterWhen: el.querySelector('input[name=lwhen]:checked')?.value || 'always' });
     } },
 
   { id: 'connect', when: () => false, // Margo uses its built-in or server key; nobody connects Claude
