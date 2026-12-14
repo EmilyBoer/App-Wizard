@@ -32,7 +32,12 @@ export async function render(root, [jobId, then], app) {
   <div class="scrollx"><table class="t"><thead><tr><th>They want</th><th>From your profile</th><th>Fit</th></tr></thead><tbody>
   ${(m.mustHaves || []).map((x) => `<tr><td>${esc(x.want)}</td><td class="${x.bulletId ? '' : 'muted'}">${esc(bulletText(x.bulletId) || 'Not in your profile yet')}</td><td style="color:${FIT[x.fit]?.[1]};font-weight:600">${FIT[x.fit]?.[0] || ''}</td></tr>`).join('')}
   </tbody></table></div>
-  ${(m.gapQuestions || []).length ? `<div class="note info"><b>Have you done this?</b> ${m.gapQuestions.map(esc).join(' ')} <button class="btn link" data-act="chat">Tell us</button></div>` : ''}
+  ${(m.gapQuestions || []).some((_, i) => !(m.gapAnswers || {})[i]) ? `<section class="card tight stack"><h3>Have you done this?</h3><p class="small muted">This job asks for things we couldn’t find in your bullet vault. If you’ve done them, tell us in your own words and we’ll add them. We never assume.</p>
+  ${m.gapQuestions.map((q, i) => ((m.gapAnswers || {})[i] ? '' : `<div class="stack-s gap-q" data-gap="${i}"><b>${esc(q)}</b>
+    <div class="row"><button class="btn small secondary" data-act="gapyes" data-i="${i}">Yes, I have</button><button class="btn small" data-act="gapno" data-i="${i}">Not really</button></div>
+    <div class="stack-s hidden gap-form"><label class="field">Tell us what you did<textarea class="gap-text" placeholder="Where, what you did, and what happened. Real numbers only." style="min-height:70px"></textarea></label>
+    <label class="field">At which job?<select class="gap-role">${profile.roles.map((r) => `<option value="${r.id}">${esc(r.title)} · ${esc(r.company)}</option>`).join('')}</select></label>
+    <div class="row"><button class="btn small secondary" data-act="gapsave" data-i="${i}" data-busy="Adding…">Add it to my vault</button></div></div></div>`)).join('')}</section>` : ''}
   <button class="btn link" data-act="explain" data-force="1" style="align-self:flex-start">Check again</button>`
   : `<div class="row"><span class="muted">${esc((j.scoreReasons || []).join(' · '))}</span><button class="btn secondary" data-act="explain" data-busy="Checking the fit…">Check the fit</button></div>`}
   </section>
@@ -63,6 +68,16 @@ export async function render(root, [jobId, then], app) {
     settext: () => saveText(),
     edittext: async () => { const j = await call('jobs.get', { id: jobId }); modal(`<h2>Job description</h2><textarea id="d2" style="min-height:320px">${esc(j.description)}</textarea><div class="row"><button class="btn primary" id="s2">Save</button><button class="btn" data-close>Cancel</button></div>`, { onMount: (m, close) => { m.querySelector('#s2').onclick = async () => { await call('jobs.setText', { id: jobId, text: m.querySelector('#d2').value }); close(); paint(); }; } }); },
     chat: () => app.openChat(jobId),
+    gapyes: (b) => { const row = root.querySelector(`[data-gap="${b.dataset.i}"]`); row.querySelector('.gap-form').classList.remove('hidden'); row.querySelector('.gap-text').focus(); },
+    gapno: async (b) => { await call('jobs.answerGap', { id: jobId, index: Number(b.dataset.i), yes: false }); paint(); },
+    gapsave: (b) => act(b, async () => {
+      const row = root.querySelector(`[data-gap="${b.dataset.i}"]`);
+      await call('jobs.answerGap', { id: jobId, index: Number(b.dataset.i), yes: true, answer: row.querySelector('.gap-text').value, roleId: row.querySelector('.gap-role').value });
+      profile = await call('profile.get');
+      toast('Added to your bullet vault. Checking the fit again…');
+      await call('jobs.explain', { id: jobId, force: true }).catch(() => {});
+      paint();
+    }),
     save: async () => { await call('tracker.add', { jobId }); toast('Saved to your tracker.'); paint(); },
     applied: async () => { const j = await call('jobs.get', { id: jobId }); await call('tracker.status', { id: j.tracker.id, status: 'applied' }); toast('Marked as applied. We’ll remind you to follow up in a week.'); paint(); app.refresh(); },
     no: () => modal(`<h2>Not for you?</h2><p class="muted">Tell us why and we’ll show fewer like it.</p><div class="row" id="rs">${['Wrong kind of work', 'Too junior', 'Too senior', 'Pay too low', 'Location', 'Type of employer', 'Title was misleading', 'Something else'].map((r) => `<button class="chip" aria-pressed="false">${r}</button>`).join('')}</div><div class="row"><button class="btn primary" id="sn">Save</button><button class="btn" data-close>Cancel</button></div>`, {

@@ -687,6 +687,23 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       j.match = { ...m, at: now().toISOString() }; saveJob(j);
       return j.match;
     }),
+    // "Have you done this?": a yes goes into the vault in their own words, under the job they pick; then we check the fit again.
+    'jobs.answerGap': async ({ id: jid, index, answer, yes, roleId }) => {
+      const j = jobById(jid);
+      if (!j.match?.gapQuestions?.[index]) throw new UserError('That question is gone. Check the fit again.');
+      j.match.gapAnswers = { ...(j.match.gapAnswers || {}), [index]: yes ? 'yes' : 'no' };
+      if (yes) {
+        const text = String(answer || '').trim();
+        if (text.length < 8) throw new UserError('Tell us a little about it, in your own words.');
+        const p = store().get('profile');
+        const role = p.roles.find((r) => r.id === roleId) || p.roles[0];
+        if (!role) throw new UserError('Add a job to your bullet vault first.');
+        addBullet(p, role.company, text, 'you');
+        store().set('profile', p);
+      }
+      saveJob(j);
+      return { recheck: Boolean(yes) };
+    },
     'jobs.rate': ({ id: jid, value, reasons = [] }) => {
       const j = jobById(jid);
       j.rated = value; j.ratedReasons = reasons; saveJob(j);
