@@ -52,7 +52,7 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
     body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
     async next(el, st) { const added = await (el.__commitAll?.() || 0); if (st.fit.length + added < 2) { if (added) el.__repaint?.(); toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
 
-  { id: 'reach', ask: 'Add an aspirational job.', help: 'One you’d love that feels like a stretch: more senior, a new field, a dream company. It helps us shape what we’re aiming for, and we’ll show you a few like it, not a flood.', skip: 'Skip this one',
+  { id: 'reach', ask: 'In a dream world, what job would you want?', help: 'Optional, but it helps. Paste a posting for your dream job, or just describe it. Plenty of people get hired without matching every line of a posting, so knowing where you’re headed lets us aim a little higher, not only at what you’ve done before. We’ll show you a few like it, not a flood.', skip: 'Skip for now', optional: true,
     body: (st) => jobAdder(st.reach, 'reach', 1), mount: (el, st, ui) => wireAdder(el, 'reach', ui), leave: () => call('builder.prepareWants').catch(() => {}) },
 
   { id: 'pay', ask: 'What’s the lowest pay you’d take?', help: 'We don’t want to send you jobs you’re not into. Jobs that pay less get hidden; jobs that don’t list pay still show up.', skip: 'I’d rather not say',
@@ -245,7 +245,7 @@ export async function render(root, params, app) {
     call('setup.go', { step: app.overview.setup.step, at: q.id }).catch(() => {});
     const pct = Math.round((idx / (list.length - 1)) * 100);
     root.innerHTML = `<div class="page" style="max-width:760px;padding-top:32px">
-<div class="stack-s"><div class="row between"><span class="eyebrow">${back ? 'Profile' : sectionOf(q.id)}</span>${back ? '<a href="#/profile" class="small">Back to Profile</a>' : ''}</div>
+<div class="stack-s"><div class="row between"><span class="eyebrow">${back ? 'Profile' : sectionOf(q.id)}${q.optional && !back ? ' · Optional' : ''}</span>${back ? '<a href="#/profile" class="small">Back to Profile</a>' : ''}</div>
 <div style="height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--spark-deep);border-radius:999px"></div></div></div>
 <div><h1 style="margin-top:24px">${typeof q.ask === 'function' ? q.ask(st) : q.ask}</h1><p class="muted" style="font-size:18px;line-height:28px">${typeof q.help === 'function' ? q.help(st) : q.help}</p></div>
 <div id="qbody" class="stack"></div>
@@ -432,16 +432,16 @@ let fitExtra = 0;
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
 const blockedName = (u) => (u.match(/linkedin|indeed|glassdoor|ziprecruiter/i)?.[0] || '').toLowerCase().replace('linkedin', 'LinkedIn').replace('indeed', 'Indeed').replace('glassdoor', 'Glassdoor').replace('ziprecruiter', 'ZipRecruiter');
 // One job: paste the link, paste the description, or upload a file. Any one is enough.
-function postingCard(n, panel) {
+function postingCard(n, panel, dream) {
   return `<div class="card tight stack adder" data-slot ${panel ? `data-panel="${panel}"` : ''}>
 ${n ? `<h3>Job ${n}</h3>` : ''}
 <label class="field">Paste the link<input type="url" class="job-url" placeholder="https://…"></label>
 <div class="note hidden job-warn" role="status"></div>
 <div class="or" aria-hidden="true"><span>or</span></div>
-<label class="field">Paste the job description<textarea class="job-text" placeholder="Copy and paste the whole posting" style="min-height:86px"></textarea></label>
+<label class="field">${dream ? 'Paste the job description, or describe your dream job' : 'Paste the job description'}<textarea class="job-text" placeholder="${dream ? 'Paste the posting, or tell us about it: the title, the kind of company, what you’d be doing' : 'Copy and paste the whole posting'}" style="min-height:86px"></textarea></label>
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr job-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
-${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : '<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">Add this job</button></div>'}</div>`;
+${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : '<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">${dream ? 'Add my dream job' : 'Add this job'}</button></div>'}</div>`;
 }
 const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : x.fromMemory ? 'From memory' : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`;
 
@@ -465,7 +465,7 @@ function jobAdder(list, kind, max) {
 ${list.length ? `<div class="list">${list.map((x, i) => jobRow(x, kind, i + 1)).join('')}</div>` : ''}${cards.join('')}
 ${list.length + open < 4 ? '<div class="row"><button class="btn" data-act="morejob">+ Add another job</button></div>' : ''}`;
   }
-  return `${full ? '' : `${memory}${postingCard(0, 'posting')}`}
+  return `${full ? '' : `${memory}${postingCard(0, 'posting', kind === 'reach')}`}
 <div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
 }
 
