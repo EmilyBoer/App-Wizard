@@ -205,7 +205,6 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     }),
     'profile.settle': ({ conflictId, value }) => store().set('profile', settleConflict(store().get('profile'), conflictId, value)),
     'profile.undersell': ({ itemId, decision, text }) => store().set('profile', decideUnderselling(store().get('profile'), itemId, decision, text)),
-    // A LinkedIn link in any form (a username, linkedin.com/in/…, a full link) becomes https://www.linkedin.com/in/username.
     // Room to strengthen: one question per vague line; the answer, and only the answer, goes in.
     'profile.strengthen': () => once('profile.strengthen', async () => {
       const p = store().get('profile');
@@ -255,6 +254,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (claudeReady()) { try { await methods['profile.strengthen'](); } catch { /* questions are a bonus; the vault still shows */ } }
       return methods['builder.status']();
     },
+    // A LinkedIn link in any form (a username, linkedin.com/in/…, a full link) becomes https://www.linkedin.com/in/username.
     'profile.setLinkedIn': ({ value }) => {
       const v = String(value || '').trim();
       if (!v) return store().update('profile', (p) => { p.contact = { ...p.contact, linkedin: '' }; });
