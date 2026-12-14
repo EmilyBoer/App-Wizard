@@ -115,3 +115,24 @@ export function yearsOfExperience(profile) {
   const first = Math.min(...starts);
   return Math.max(0, new Date().getFullYear() - Math.floor(first / 100));
 }
+
+/** Quick checks on the vault that need no AI: gaps between jobs, jobs with too few results, repeated lines. */
+export function vaultChecks(profile, dismissed = []) {
+  const out = [];
+  const ym = (v) => { const m = String(v || '').match(/(\d{4})(?:-(\d{1,2}))?/); return m ? Number(m[1]) * 12 + (Number(m[2] || 1) - 1) : null; };
+  const label = (n) => new Date(Math.floor(n / 12), n % 12, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const roles = [...profile.roles].map((r) => ({ r, s: ym(r.start), e: /present|current|now/i.test(r.end || '') ? Infinity : ym(r.end) })).filter((x) => x.s != null).sort((a, b) => a.s - b.s);
+  let reach = null;
+  for (const x of roles) {
+    if (reach != null && reach !== Infinity && x.s - reach > 6) out.push({ id: `gap:${reach}:${x.s}`, kind: 'gap', text: `There’s a gap from ${label(reach)} to ${label(x.s)}. Anything to add, like contract work, freelance, volunteering or school? A break is completely fine too.` });
+    if (x.e != null) reach = reach == null ? x.e : Math.max(reach, x.e);
+  }
+  for (const r of profile.roles) if (r.bullets.length < 2) out.push({ id: `thin:${r.id}`, kind: 'thin', roleId: r.id, company: r.company, text: `Only ${r.bullets.length ? 'one result' : 'no results'} for ${r.title} at ${r.company}. One or two more gives us more to match against.` });
+  const seen = [];
+  for (const r of profile.roles) for (const b of r.bullets) {
+    const twin = seen.find((x) => similar(x.b.text, b.text));
+    if (twin) out.push({ id: `dupe:${b.id}`, kind: 'dupe', bulletId: b.id, text: `This line appears twice: “${b.text}” (${twin.r.company} and ${r.company}). Keep it where it belongs.` });
+    else seen.push({ r, b });
+  }
+  return out.filter((c) => !dismissed.includes(c.id));
+}

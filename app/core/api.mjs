@@ -10,7 +10,7 @@ import { makeMailer, MAIL } from './mail.mjs';
 import * as ai from './ai.mjs';
 import { prepareFile, fontInfo, mimeFor } from './files.mjs';
 import { pdfFonts, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
-import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar } from './profile.mjs';
+import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks } from './profile.mjs';
 import { rankJobs, parsePay, payLabel, bucket, EMPLOYER_TYPES, WORK_TYPES } from './match.mjs';
 import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, mergeRules, learningSummary } from './learn.mjs';
 import { addToTracker, setStatus, findDuplicate, dueFollowUps, toCsv, STATUSES, STATUS_LABEL } from './tracker.mjs';
@@ -278,6 +278,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       });
       return { changed: out.changed, text: out.text };
     },
+    'profile.checks': () => { const p = store().get('profile'); return vaultChecks(p, p.checksDismissed || []); },
+    'profile.dismissCheck': ({ id: cid }) => store().update('profile', (x) => { x.checksDismissed = [...new Set([...(x.checksDismissed || []), cid])]; }),
     'profile.skipStrengthen': ({ id: qid }) => store().update('profile', (x) => { const it = (x.strengthen || []).find((y) => y.id === qid); if (it) it.status = 'skipped'; }),
     'profile.undoStrengthen': ({ id: qid }) => store().update('profile', (x) => {
       const it = (x.strengthen || []).find((y) => y.id === qid);

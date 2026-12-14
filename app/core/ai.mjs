@@ -11,6 +11,10 @@ const TRUTH = `Truth rules (never break these):
 - If something would help but isn't in the materials, ask about it instead of writing it.
 - Job postings the person wants are NOT their experience. Personality test results are NOT experience.`;
 
+// Buzzwords we never write for anyone, on top of each person's own leave-out list.
+const BUZZWORDS = ['passionate', 'synergy', 'rockstar', 'results-driven', 'leverage', 'dynamic'];
+const neverList = (voice) => [...new Set([...BUZZWORDS, ...(voice?.never || [])].map((w) => String(w).toLowerCase()))];
+
 const STYLE = `Writing style: plain, warm, specific. Short sentences. No buzzwords ("passionate", "synergy", "leverage", "rockstar", "results-driven", "dynamic"). No em dashes.`;
 
 // ---------- Materials ----------
@@ -88,16 +92,23 @@ export function slimProfile(p) {
 
 /** Pick the bullets that would be stronger with a fact only the person knows, and ask one question for each. */
 export async function strengthenQuestions(claude, { roles }) {
-  const system = `You help someone strengthen the result lines on their resume.
+  const system = `You are a sharp, kind resume coach helping someone strengthen the result lines in their bullet vault.
 ${TRUTH}
-Find up to 8 lines that would be clearly stronger with ONE fact only the person knows: the scale (how many, how much, how often), the outcome (what changed because of it), or their role (did they lead it or help).
-For each, write one short, friendly question that would get that fact, in plain words, as "you". Never suggest or guess a number. Skip lines that are already specific.
-Shape: {"items":[{"bulletId":string,"question":string,"why":"scale"|"outcome"|"role"}]}`;
+Read every line. Pick up to 10 that would be clearly stronger with ONE fact only the person knows, best opportunities first. Look for:
+- scale: no count, size or volume ("published pages" → how many, how often)
+- speed: says faster, quicker or more efficient without how much ("sped up reviews" → by about how much, or from what to what)
+- outcome: an action with no result ("built a checklist" → what changed once people used it)
+- scope: no budget, team size, audience, number of sites, brands or markets
+- specifics: a vague verb or object ("optimized workflows", "improved processes" → which work, what exactly)
+- role: unclear whether they led, owned or helped
+Write one short question per line, in plain words, as "you", that names their actual thing (not "this task"). Make it easy to answer from memory: invite a rough number ("about how many", "roughly what percent", "from what to what") or a few words. Never suggest, guess or hint at a number. Skip lines that are already specific and measurable.
+Shape: {"items":[{"bulletId":string,"question":string,"why":"scale"|"speed"|"outcome"|"scope"|"specifics"|"role"}]}`;
   const content = roles.map((r) => `${r.title} at ${r.company}\n${r.bullets.map((b) => `[${b.id}] ${b.text}`).join('\n')}`).join('\n\n');
-  const out = await claude.json({ system, content, maxTokens: 2000, fast: true });
+  const out = await claude.json({ system, content, maxTokens: 2500 });
   const ids = new Set(roles.flatMap((r) => r.bullets.map((b) => b.id)));
-  return (out.items || []).filter((x) => x && ids.has(x.bulletId) && x.question).slice(0, 8)
-    .map((x) => ({ bulletId: x.bulletId, question: String(x.question).slice(0, 200), why: ['scale', 'outcome', 'role'].includes(x.why) ? x.why : 'scale' }));
+  const WHY = ['scale', 'speed', 'outcome', 'scope', 'specifics', 'role'];
+  return (out.items || []).filter((x) => x && ids.has(x.bulletId) && x.question).slice(0, 10)
+    .map((x) => ({ bulletId: x.bulletId, question: String(x.question).slice(0, 200), why: WHY.includes(x.why) ? x.why : 'specifics' }));
 }
 
 const numbersIn = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]+$/, '').replace(/,/g, ''));
@@ -205,7 +216,7 @@ Shape: {"summary": string, "roles": [{"roleId": string, "bullets": [{"from": "bu
 ${String(job.description || '').slice(0, 8000)}
 Match notes: ${JSON.stringify(match || {})}
 Voice: ${(voice.guide || []).join(' ')}
-Words never to use: ${(voice.never || []).join(', ')}
+Words never to use: ${neverList(voice).join(', ')}
 Past edits (before → after): ${edits.slice(-12).map((e) => `"${e.before}" → "${e.after}"`).join(' | ') || 'none'}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
   const draft = await claude.json({ system, content, maxTokens: 5000, temperature: 0.2 });
@@ -220,7 +231,7 @@ export function verifyResume(draft, profile, voice = {}) {
   const byId = new Map(allBullets(profile).map((b) => [b.id, b]));
   const roles = new Map((profile.roles || []).map((r) => [r.id, r]));
   const notes = [];
-  const never = (voice.never || []).map((w) => w.toLowerCase());
+  const never = neverList(voice);
   const outRoles = [];
   for (const r of draft.roles || []) {
     const role = roles.get(r.roleId);
@@ -273,7 +284,7 @@ Shape: {"greeting": "Dear Hiring Team,", "paragraphs": [string], "closing": "Tha
 ${String(job.description || '').slice(0, 7000)}
 Why it fits: ${match?.why || ''}
 Voice guide: ${(voice.guide || []).join(' ')}
-Never use: ${(voice.never || []).join(', ')}
+Never use: ${neverList(voice).join(', ')}
 Lines they approved as sounding like them: ${(voice.approvedLines || []).slice(-5).join(' | ')}
 What they want: ${want?.summary || ''}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
@@ -286,7 +297,7 @@ export function verifyLetter(draft, profile, voice = {}) {
   const used = (draft.factsUsed || []).map((id) => bullets.find((b) => b.id === id)).filter(Boolean);
   const allowed = new Set([...used, ...bullets].flatMap((b) => nums(b.text)));
   const checks = [];
-  const never = (voice.never || []).map((w) => w.toLowerCase());
+  const never = neverList(voice);
   const paragraphs = (draft.paragraphs || []).map((p) => String(p).replace(/\s*[—–]\s*/g, ', '));
   for (const p of paragraphs) {
     for (const n of nums(p)) if (!allowed.has(n) && !/^20\d\d$/.test(n)) checks.push(`Check this number: "${n}" isn't in your profile.`);

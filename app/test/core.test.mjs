@@ -413,3 +413,16 @@ test('bullet vault: strengthen asks, rewrites from the answer only, refuses inve
   const p = await api.call('profile.get');
   assert.match(p.roles[0].bullets[0].text, /40 pages/);
 });
+
+test('bullet vault checks: gaps between jobs, thin jobs, repeated lines', async () => {
+  const { vaultChecks } = await import('../core/profile.mjs');
+  const p = { roles: [
+    { id: 'r1', title: 'Web Producer', company: 'Fernway', start: '2021-06', end: 'present', bullets: [{ id: 'b1', text: 'Ran publishing for three brands.' }, { id: 'b2', text: 'Built the QA checklist.' }] },
+    { id: 'r2', title: 'Content Specialist', company: 'Lumen', start: '2018-01', end: '2020-03', bullets: [{ id: 'b3', text: 'Ran publishing for three brands.' }] },
+  ] };
+  const c = vaultChecks(p);
+  assert.ok(c.some((x) => x.kind === 'gap' && /Mar 2020 to Jun 2021/.test(x.text)));
+  assert.ok(c.some((x) => x.kind === 'thin' && x.roleId === 'r2'));
+  assert.ok(c.some((x) => x.kind === 'dupe' && x.bulletId === 'b3'));
+  assert.equal(vaultChecks(p, c.map((x) => x.id)).length, 0);
+});

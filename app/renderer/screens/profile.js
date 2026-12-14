@@ -2,7 +2,7 @@ import { call, esc, tag, act, toast, on, modal, ago } from '../lib.js';
 import { dashboard as setupDashboard } from './builder.js';
 import { embed as embedPage } from './setup.js';
 
-const TABS = [['setup', 'Your information'], ['design', 'Resume design'], ['style', 'Writing style'], ['vault', 'Bullet vault']];
+const TABS = [['setup', 'Your information'], ['vault', 'Bullet vault'], ['design', 'Resume design'], ['style', 'Writing style']];
 
 export async function render(root, [tab = 'setup'], app) {
   if (!TAB[tab]) tab = 'setup';
