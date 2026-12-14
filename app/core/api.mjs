@@ -698,8 +698,14 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (value === 'yes' || value === 'maybe') { const { entry } = addToTracker(t, j, { status: 'saved', fit: j.match }); if (entry.status === 'skipped') setStatus(t, entry.id, 'saved'); }
       if (value === 'no') { const d = findDuplicate(t, j); if (d && ['found', 'saved'].includes(d.status)) setStatus(t, d.id, 'skipped', reasons.join(', ')); }
       store().set('tracker', t);
-      if (newRules.length) rerank(null);
-      return { newRules, learned: describeLearning(store().get('learning')) };
+      // A yes teaches a title: add the job's title (cleaned) unless we already look for something like it.
+      let addedTitle = null;
+      if (value === 'yes') {
+        const clean = String(j.title || '').replace(/\(.*?\)|,.*$|\s[-–|].*$/g, '').replace(/\b(I{1,3}|IV|Sr\.?|Jr\.?)\b/g, '').replace(/\s+/g, ' ').trim();
+        store().update('want', (w) => { if (clean && clean.length <= 60 && !w.titles.some((t) => similar(t, clean) || t.toLowerCase() === clean.toLowerCase())) { w.titles.push(clean); addedTitle = clean; } });
+      }
+      if (newRules.length || addedTitle) rerank(null);
+      return { newRules, addedTitle, learned: describeLearning(store().get('learning')) };
     },
     'jobs.sample': ({ count = 10 } = {}) => {
       const js = store().get('jobs').list.filter((j) => !j.hiddenBecause);

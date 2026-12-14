@@ -194,7 +194,7 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 <input type="password" id="key" placeholder="sk-ant-…" autocomplete="off"><div class="note alert hidden" id="err" role="alert"></div></div>`,
     async next(el) { const err = el.querySelector('#err'); err.classList.add('hidden'); try { await call('settings.save', { claudeKey: el.querySelector('#key').value }); await call('settings.testKey'); toast('Claude is connected. Reading your files now.'); call('builder.prepareProfile').then(() => call('builder.prepareWants')).catch(() => {}); } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); return false; } } },
 
-  { id: 'sweetspot', ask: 'Let’s pick the job titles that fit.', help: 'From your resumes and the jobs you added. Keep the ones that sound right, and add your own.', enter: () => call('builder.analyze'),
+  { id: 'sweetspot', when: () => false, ask: 'Let’s pick the job titles that fit.', help: 'From your resumes and the jobs you added. Keep the ones that sound right, and add your own.', enter: () => call('builder.analyze'),
     body: (st) => `${st.want.summary ? `<p class="muted">${esc(st.want.summary)}</p>` : ''}
 <b class="small">Job titles we’ll look for</b><div class="row">${st.want.titles.map((t) => `<button class="chip" aria-pressed="true" data-act="deltitle" data-t="${esc(t)}">${esc(t)} ×</button>`).join('')}<input type="text" id="title" placeholder="Add a title, press Enter" style="width:240px"></div>
 ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b class="small">These might fit too. Keep them?</b><div class="row">${st.want.suggestedTitles.filter((x) => x.accepted == null).map((x) => `<span class="chip suggest">${esc(x.title)} <button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="1" style="color:var(--good)">Yes</button><button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="0">No</button></span>`).join('')}</div>` : ''}`,
@@ -207,7 +207,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
     },
     next(el, st) { if (!st.want.titles.length) { toast('Keep at least one job title.', true); return false; } } },
 
-  { id: 'rate', ask: 'Now rate a few real jobs.', help: 'These are live jobs we found with your answers. Every yes and no teaches Margo what fits before your first morning batch.', skip: 'Skip for now', custom: true },
+  { id: 'rate', ask: 'Let’s find your fit.', help: 'These are real jobs, open today, found with your answers. Say yes or no to each. Every answer teaches us which titles and kinds of work fit you, before your first morning batch.', custom: true },
 
   { id: 'keep', ask: 'Now, how should your resumes look?', help: 'We can rebuild your current resume’s design, fonts and all, so every resume we tailor looks like yours. Or pick one of our 8 designs, shown with your own history.',
     body: (st) => `<div class="own-choice">
@@ -239,7 +239,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['sweetspot', 'rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
+const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
 
 export async function render(root, params, app) {
@@ -338,12 +338,20 @@ ${dev && !back ? `<div class="dev-skip"><span class="tiny muted">Developer:</spa
     body.innerHTML = working('Finding live jobs with your answers…') + '<span data-progress="builder" class="small muted"></span>';
     foot.innerHTML = '';
     let res = { found: 0 };
+    try { await call('builder.analyze'); } catch { /* titles can still be added by hand */ }
     try { res = await call('builder.findJobs'); } catch (e) { toast(e.message, true); }
+    // The titles we look for, learned from each yes and no; tweak them at the bottom.
+    const titlesPanel = (w) => `<details class="card tight" ${w.titles.length ? '' : 'open'}><summary style="cursor:pointer"><b>Job titles we look for</b> <span class="small muted">${w.titles.length} · we add one each time you say yes</span></summary>
+<div class="stack-s" style="margin-top:12px"><div class="row">${w.titles.map((t) => `<button class="chip" aria-pressed="true" data-act="deltitle" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">${esc(t)} ×</button>`).join('')}<input type="text" id="title" placeholder="Add a title, press Enter" style="width:240px"></div>
+${(w.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<span class="small">These might fit too:</span><div class="row">${w.suggestedTitles.filter((x) => x.accepted == null).map((x) => `<span class="chip suggest">${esc(x.title)} <button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="1">Yes</button><button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="0">No</button></span>`).join('')}</div>` : ''}</div></details>`;
+    const wireTitles = (w) => { const t = body.querySelector('#title'); if (t) t.onkeydown = async (e) => { if (e.key === 'Enter' && t.value.trim()) { await call('want.save', { titles: [...new Set([...w.titles, t.value.trim()])] }); draw(); } }; };
     const draw = async () => {
       const { jobs, learned } = await call('jobs.sample', { count: RATE_TARGET });
+      const w = (await call('builder.status')).want;
       if (!jobs.length) {
         body.innerHTML = `<div class="note att">${res.noSites ? 'We need a company or two to watch.' : 'We didn’t find live jobs that match yet.'} Paste the careers page of a company you’d like to work for. Pages on Greenhouse, Lever, Ashby, SmartRecruiters or Workable work best.</div>
-<div class="row"><input type="url" id="site" placeholder="e.g. jobs.lever.co/acme or acme.com/careers" style="flex:1 1 320px"><button class="btn secondary" data-act="addsite" data-busy="Checking…">Add and look</button></div>`;
+<div class="row"><input type="url" id="site" placeholder="e.g. jobs.lever.co/acme or acme.com/careers" style="flex:1 1 320px"><button class="btn secondary" data-act="addsite" data-busy="Checking…">Add and look</button></div>${titlesPanel(w)}`;
+        wireTitles(w);
         foot.innerHTML = navButtons(list[idx], idx);
         on(body, { addsite: (b) => act(b, async () => { const r = await call('sites.add', { url: body.querySelector('#site').value.trim() }); if (r.kind !== 'board' && r.kind !== 'webpage') throw new Error(r.suggestion || 'We can’t read jobs from that site yet.'); res = await call('builder.findJobs'); draw(); }) });
         return;
@@ -357,11 +365,15 @@ ${j ? `<section class="card featured"><div style="font-family:var(--display);fon
 ${j.snippet ? `<p class="small muted">${esc(j.snippet)}…</p>` : ''}
 ${pendingNo === j.id ? `<b class="small">Why not? Pick any.</b><div class="row" id="reasons">${NO_REASONS.map((r) => chip(r, false, 'data-act="reason"')).join('')}</div><div class="row"><button class="btn primary" data-act="rate" data-id="${j.id}" data-v="no">Save</button><button class="btn" data-act="cancelno">Cancel</button></div>`
   : `<div class="row"><button class="btn primary" data-act="rate" data-id="${j.id}" data-v="yes">Yes, I’d apply</button><button class="btn secondary" data-act="rate" data-id="${j.id}" data-v="maybe">Maybe</button><button class="btn" data-act="no" data-id="${j.id}">No</button>${j.url ? `<a class="small" href="${esc(j.url)}" target="_blank" rel="noopener">Read the full post</a>` : ''}</div>`}</section>` : '<div class="note good">All rated. Nice work.</div>'}
-${learned.length ? `<section class="card quiet tight"><b>What we’ve learned so far</b>${learned.map((t) => `<div class="small">✦ ${esc(t)}</div>`).join('')}</section>` : ''}`;
+${learned.length ? `<section class="card quiet tight"><b>What we’ve learned so far</b>${learned.map((t) => `<div class="small">✦ ${esc(t)}</div>`).join('')}</section>` : ''}
+${titlesPanel(w)}`;
+      wireTitles(w);
       foot.innerHTML = `${idx > 0 ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn ${!j || rated.length >= 5 ? 'primary big' : ''}" data-act="next">${!j || rated.length >= RATE_TARGET ? 'Continue' : rated.length >= 5 ? 'That’s enough for now' : 'Skip for now'}</button>`;
     };
     on(body, {
       no: (b) => { pendingNo = b.dataset.id; draw(); },
+      deltitle: async (b) => { const w = (await call('builder.status')).want; await call('want.save', { titles: w.titles.filter((x) => x !== b.dataset.t) }); draw(); },
+      sugg: async (b) => { const w = (await call('builder.status')).want; const sug = w.suggestedTitles.map((x) => (x.title === b.dataset.t ? { ...x, accepted: b.dataset.v === '1' } : x)); await call('want.save', { suggestedTitles: sug, ...(b.dataset.v === '1' ? { titles: [...new Set([...w.titles, b.dataset.t])] } : {}) }); draw(); },
       cancelno: () => { pendingNo = null; draw(); },
       reason: (b) => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'),
       rate: async (b) => {
@@ -369,7 +381,8 @@ ${learned.length ? `<section class="card quiet tight"><b>What we’ve learned so
         const r = await call('jobs.rate', { id: b.dataset.id, value: b.dataset.v, reasons });
         await call('jobs.markSetupRated', { id: b.dataset.id });
         pendingNo = null;
-        if (r.newRules?.length) toast(`Learned: ${r.newRules[0].text}`);
+        if (r.addedTitle) toast(`Added “${r.addedTitle}” to the titles we look for.`);
+        else if (r.newRules?.length) toast(`Learned: ${r.newRules[0].text}`);
         draw();
       },
     });
