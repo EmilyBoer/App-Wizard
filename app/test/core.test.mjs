@@ -377,3 +377,18 @@ test('only recent postings: default 2 weeks, changeable, undated jobs still show
   assert.equal(hardFilter(job(200), { maxAgeDays: 0 }).ok, true);
   assert.equal(hardFilter(job(null), {}).ok, true);
 });
+
+test('interviews from memory: add by company and title, or find the old posting', async () => {
+  const { api } = newApi();
+  await api.call('auth.create', { name: 'Jordan Lee', email: 'jordan@example.com', password: 'longenough' });
+  const rec = await api.call('want.addExample', { kind: 'interviewed', company: 'Lumen Public Radio', title: 'Web Producer', notes: 'Ran the CMS, weekly launches' });
+  assert.equal(rec.fromMemory, true); assert.equal(rec.company, 'Lumen Public Radio');
+  await assert.rejects(api.call('want.addExample', { kind: 'interviewed', company: 'Lumen', title: '' }), /company and the job title/);
+  // the search only keeps postings it really opened
+  const { api: api2 } = newApi({ claude: Object.assign(() => ({ ready: true, research: async () => ({ text: 'Found it.\n{"found":[{"title":"Web Producer","company":"Lumen","url":"https://jobs.example.com/1","when":"2025","match":"same job","description":"Own the CMS."},{"title":"Made up","company":"Lumen","url":"https://fake.example.com/x","when":"unknown","match":"same job","description":"x"}]}', sources: [{ url: 'https://jobs.example.com/1', title: 'Web Producer' }] }) }), {}) });
+  await api2.call('auth.create', { name: 'Jordan Lee', email: 'jordan@example.com', password: 'longenough' });
+  const found = await api2.call('want.findPosting', { company: 'Lumen', title: 'Web Producer' });
+  assert.equal(found.length, 1); assert.equal(found[0].url, 'https://jobs.example.com/1');
+  const used = await api2.call('want.addExample', { kind: 'interviewed', company: found[0].company, title: found[0].title, url: found[0].url, text: found[0].description });
+  assert.equal(used.found, true); assert.equal(used.text, 'Own the CMS.');
+});

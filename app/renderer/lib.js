@@ -126,4 +126,24 @@ export const BUCKET = { strong: ['Strong', 'good'], good: ['Good', 'info'], mayb
 // Status tags borrow the button colors (design-system.md): New lime, Applied pink, Interview plum night, Closed mist.
 export const STATUS_TAG = { found: 'new', saved: 'new', ready: 'new', applied: 'applied', interviewing: 'interview', offer: 'interview', negotiating: 'interview', rejected: 'closed', skipped: 'closed', closed: 'closed' };
 
+/* Speak instead of type. Uses the browser's own speech recognition where it works (Chrome, Edge, Safari).
+   The desktop app can't use it, so there we point people to their computer's dictation instead. */
+const Speech = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+export const canSpeak = () => Boolean(Speech) && !/Electron/.test(navigator.userAgent);
+export const dictateHint = () => (/Mac/.test(navigator.platform) ? 'press the Fn key twice to talk instead of type' : 'press Windows + H to talk instead of type');
+export function micButton(field) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn secondary small mic'; b.textContent = 'Speak instead';
+  let rec = null;
+  b.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new Speech(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+    const start = field.value ? `${field.value.trimEnd()} ` : '';
+    rec.onresult = (e) => { let said = ''; for (const r of e.results) said += r[0].transcript; field.value = start + said.trim(); field.dispatchEvent(new Event('input')); };
+    rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Allow the microphone in your browser to talk instead of type.', true); };
+    rec.onend = () => { rec = null; b.textContent = 'Speak instead'; b.setAttribute('aria-pressed', 'false'); };
+    rec.start(); b.textContent = 'Stop'; b.setAttribute('aria-pressed', 'true');
+  };
+  return b;
+}
+
 export function working(text) { return `<div class="working"><span class="spin"></span>${esc(text)}</div>`; }

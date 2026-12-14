@@ -385,8 +385,17 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     // ----- what you want -----
     'want.get': () => store().get('want'),
     'want.save': (patch) => store().update('want', (w) => { for (const k of ['titles', 'work', 'places', 'payFloor', 'hourlyFloor', 'maxAgeDays', 'where', 'level', 'jobType', 'dealBreakers', 'ambiguous', 'keywords', 'suggestedTitles']) if (k in patch) w[k] = patch[k]; }),
-    'want.addExample': async ({ input, kind = 'fit', file, url, text }) => {
+    'want.addExample': async ({ input, kind = 'fit', file, url, text, company, title, notes }) => {
       if (!['interviewed', 'fit', 'reach'].includes(kind)) kind = 'fit';
+      // From memory, when the posting is gone: the company, the title and loose notes in their own words.
+      if (company || title) {
+        company = String(company || '').trim().slice(0, 120); title = String(title || '').trim().slice(0, 120);
+        if (!company || !title) throw new UserError('Add the company and the job title.');
+        url = /^https?:\/\//.test(url) ? url : '';
+        const rec = { id: id('x_'), kind, title, company, text: String(notes || text || '').trim().slice(0, 12000), ...(url ? { url, found: true } : { fromMemory: true }) };
+        store().update('want', (w) => { w.examples.push(rec); });
+        return rec;
+      }
       url = String(url || '').trim(); text = String(text || '').trim();
       if (url && !/^https?:\/\//.test(url)) url = `https://${url}`;
       // A link and the pasted description together: keep both, no need to open the page.
@@ -426,6 +435,12 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (!rec.company || /^(about the job|job description|overview)/i.test(rec.title)) await fillDetails(rec);
       store().update('want', (w) => { w.examples.push(rec); });
       return rec;
+    },
+    // The posting is gone: search the web for it, or the closest one at that company.
+    'want.findPosting': async ({ company, title }) => {
+      company = String(company || '').trim(); title = String(title || '').trim();
+      if (!company || !title) throw new UserError('Add the company and the job title first.');
+      return ai.findPosting(claude(), { company, title });
     },
     // Fill in titles and companies for jobs added before details were pulled out (or while Claude wasn't connected).
     'want.fillMissing': () => once('want.fillMissing', async () => {

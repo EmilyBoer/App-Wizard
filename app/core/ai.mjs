@@ -278,6 +278,21 @@ Write answers in the first person, in the person's own voice: plain words, short
 "glance" lists are what they glance at during a live call: 3 to 8 very short fragments each, like "Old Navy: built Mexico + Japan sites" or "Ask what he wants first". Arrows (→) and + are fine there.
 Be honest about gaps: say what they haven't done, then what carries over.`;
 
+/** Look for a job posting that may have expired: the original, an archived or reposted copy, or the closest current one at that company. */
+export async function findPosting(claude, { company, title }) {
+  const system = `Someone interviewed for a job and the posting is gone. Search the web for it: the original posting, a copy on a job board or archive, a repost, or the closest current opening at the same company with the same or a very similar title.
+Only list postings you actually found and opened. Never invent a posting, a link or a duty. If you find nothing, return an empty list.
+End your reply with JSON only, in this shape:
+{"found":[{"title":string,"company":string,"url":string,"when":string (posted date or "unknown"),"match":"same job"|"similar job at this company","description":string (the duties and requirements as written in the posting, up to 1,500 characters)}]}
+At most 3, best first.`;
+  const r = await claude.research({ system, content: `Company: ${company}\nJob title: ${title}`, maxUses: 6, maxTokens: 4000 });
+  let found = [];
+  try { const t = r.text; const j = t.slice(t.lastIndexOf('{"found"')); found = (JSON.parse(j.slice(0, j.lastIndexOf('}') + 1)).found || []); } catch { found = []; }
+  const real = new Set(r.sources.map((s) => s.url));
+  return found.filter((f) => f && f.url && /^https?:\/\//.test(f.url) && (real.has(f.url) || r.sources.some((s) => s.url.split('?')[0] === f.url.split('?')[0]))).slice(0, 3)
+    .map((f) => ({ title: String(f.title || title).slice(0, 120), company: String(f.company || company).slice(0, 120), url: f.url, when: String(f.when || 'unknown').slice(0, 40), match: f.match === 'same job' ? 'same job' : 'similar job at this company', description: String(f.description || '').slice(0, 2000) }));
+}
+
 export async function cheatResearch(claude, { job, interview, companySite }) {
   const system = `You research a company and a job interview so someone can prepare. Search the web. Keep only facts you found, each with its date when there is one.
 About people: only their public professional background (current role, past employers and roles, public talks or articles). Nothing personal.

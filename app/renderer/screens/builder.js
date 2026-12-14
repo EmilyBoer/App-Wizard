@@ -1,6 +1,6 @@
 // Setup, TurboTax-style: one question per screen on first sign-in.
 // The answers build "Your setup", where every choice can be changed later.
-import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, posted, sparkle, working } from '../lib.js';
+import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, posted, sparkle, working, canSpeak, dictateHint, micButton } from '../lib.js';
 import { embed as embedPage } from './setup.js';
 import { sourceList, fontsPanel, compareView } from './own.js';
 
@@ -48,9 +48,9 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
   { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in.', skip: 'I haven’t had interviews lately',
     body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
-  { id: 'fit', ask: 'Add 4 jobs that suit your background.', help: 'Real postings you’d apply to tomorrow. For each one, a link, the job’s text or a file is enough. You only need one of them.',
-    body: (st) => `<div class="row"><b>${st.fit.length} of 4</b>${st.fit.length >= 4 ? tag('Nice', 'good') : ''}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
-    next(el, st) { if (st.fit.length + st.interviewed.length < 2) { toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
+  { id: 'fit', ask: 'Add 2 to 4 jobs that suit your background.', help: 'Real postings you’d apply to tomorrow. The more you add, the better we match. For each one, paste the link, paste the description or upload a file. Any one of those is enough.',
+    body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
+    next(el, st) { if (st.fit.length < 2) { toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
 
   { id: 'reach', ask: 'Add an aspirational job.', help: 'One you’d love that feels like a stretch: more senior, a new field, a dream company. It helps us shape what we’re aiming for, and we’ll show you a few like it, not a flood.', skip: 'Skip this one',
     body: (st) => jobAdder(st.reach, 'reach', 1), mount: (el, st, ui) => wireAdder(el, 'reach', ui), leave: () => call('builder.prepareWants').catch(() => {}) },
@@ -428,34 +428,101 @@ ${section('How Margo works for you', [
 }
 
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
+let fitExtra = 0;
+const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
+// One job: paste the link, paste the description, or upload a file. Any one is enough.
+function postingCard(n, panel) {
+  return `<div class="card tight stack adder" data-slot ${panel ? `data-panel="${panel}"` : ''}>
+${n ? `<h3>Job ${n}</h3>` : ''}
+<label class="field">Paste the link<input type="url" class="job-url" placeholder="https://…"></label>
+<div class="note hidden job-warn" role="status">That site doesn’t let us open its job pages. Keep the link, and paste the job description below too.</div>
+<div class="or" aria-hidden="true"><span>or</span></div>
+<label class="field">Paste the job description<textarea class="job-text" placeholder="Copy and paste the whole posting" style="min-height:110px"></textarea></label>
+<div class="or" aria-hidden="true"><span>or</span></div>
+<div class="row"><label class="btn">Upload a file<input type="file" class="sr job-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
+<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">Add ${n ? `job ${n}` : 'this job'}</button></div></div>`;
+}
+const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : x.fromMemory ? 'From memory' : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`;
+
 function jobAdder(list, kind, max) {
   const full = max && list.length >= max;
-  return `${full ? '' : `<div class="card tight stack adder">
-<label class="field">Paste the link<input type="url" id="joburl" placeholder="https://…"></label>
-<div class="or" aria-hidden="true"><span>or</span></div>
-<label class="field">Paste the job description<textarea id="jobtext" placeholder="Copy and paste the whole posting" style="min-height:110px"></textarea></label>
-<div class="or" aria-hidden="true"><span>or</span></div>
-<div class="row"><label class="btn">Upload a file<input type="file" class="sr" id="jobfile" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
-<p class="tiny muted">LinkedIn and Indeed don’t let us open their pages, so for those, paste the description.</p>
-<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">Add this job</button></div></div>`}
-<div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => `<div class="item">${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`).join('')}</div>`;
+  // Old postings expire, so interviews can be added from memory: company, title and what the job was about.
+  const memory = kind === 'interviewed' ? `<div class="row" role="group" aria-label="How to add it">${chip('I have the posting', true, 'data-act="mode" data-mode="posting"')}${chip('The posting is gone', false, 'data-act="mode" data-mode="memory"')}</div>
+<div class="card tight stack adder hidden" data-panel="memory">
+<div class="grid-s"><label class="field">Company<input id="memco" autocomplete="off" placeholder="Where you interviewed"></label><label class="field">Job title<input id="memtitle" autocomplete="off" placeholder="Roughly is fine"></label></div>
+<div class="row"><button class="btn secondary" data-act="findold" data-busy="Looking for it…">Find it for me</button><button class="btn" data-act="tellus">Skip, I’ll describe it</button></div>
+<div id="memfound" class="stack"></div>
+<div class="stack hidden" id="memtell">
+<label class="field">What the job was about<textarea id="memtext" placeholder="Jot it down loosely: what you’d have done, who you’d work with, the tools, anything you remember. Or paste the description if you saved it." style="min-height:130px"></textarea></label>
+<div class="row" id="memspeak"></div>
+<div class="row"><button class="btn secondary" data-act="addmemory" data-busy="Adding…">Add this interview</button></div></div></div>` : '';
+  // Jobs that suit you: 2 to 4, one numbered card each; two show to start, "Add another job" opens more.
+  if (kind === 'fit') {
+    const open = Math.min(4 - list.length, Math.max(2 - list.length, 0) + (fitExtra || 0));
+    const cards = Array.from({ length: open }, (_, i) => postingCard(list.length + i + 1));
+    return `<div class="note"><b>Tip:</b> links from Greenhouse work best, because we can read them in full (Lever, Ashby and Workable links work too). <a href="https://my.greenhouse.io" target="_blank" rel="noopener">Find jobs on Greenhouse</a>, then paste the links here.</div>
+${list.length ? `<div class="list">${list.map((x, i) => jobRow(x, kind, i + 1)).join('')}</div>` : ''}${cards.join('')}
+${list.length + open < 4 ? '<div class="row"><button class="btn" data-act="morejob">+ Add another job</button></div>' : ''}`;
+  }
+  return `${full ? '' : `${memory}${postingCard(0, 'posting')}`}
+<div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
 }
 
 function wireAdder(el, kind, ui) {
   const add = (args) => call('want.addExample', { kind, ...args });
-  el.querySelector('#jobfile')?.addEventListener('change', async (e) => {
+  el.querySelectorAll('.job-file').forEach((f) => f.addEventListener('change', async (e) => {
     const [file] = await readFiles(e.target.files);
     try { await add({ file }); ui.repaint(); } catch (ex) { toast(ex.message, true); }
-  });
+  }));
+  // Only warn about LinkedIn, Indeed and the like when someone actually pastes one of their links.
+  el.querySelectorAll('.job-url').forEach((u) => u.addEventListener('input', () => u.closest('[data-slot]').querySelector('.job-warn').classList.toggle('hidden', !BLOCKED.test(u.value))));
   on(el, {
+    morejob: () => { fitExtra += 1; ui.repaint(); },
     addjob: (b) => act(b, async () => {
-      const url = el.querySelector('#joburl').value.trim(), text = el.querySelector('#jobtext').value.trim();
-      if (!url && !text) throw new Error('Add a link to the job, paste its description, or both.');
+      const card = b.closest('[data-slot]');
+      const url = card.querySelector('.job-url').value.trim(), text = card.querySelector('.job-text').value.trim();
+      if (!url && !text) throw new Error('Add a link to the job, paste its description, or upload a file.');
+      if (BLOCKED.test(url) && !text) throw new Error('That site doesn’t let us open its job pages. Paste the job description too.');
       await add({ url, text });
       ui.repaint();
     }),
     rmjob: async (b) => { await call('want.removeExample', { id: b.dataset.id }); ui.repaint(); },
+    mode: (b) => {
+      el.querySelectorAll('[data-act="mode"]').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+      el.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.mode));
+    },
+    tellus: () => { el.querySelector('#memtell').classList.remove('hidden'); el.querySelector('#memtext').focus(); },
+    findold: (b) => act(b, async () => {
+      const company = el.querySelector('#memco').value.trim(), title = el.querySelector('#memtitle').value.trim();
+      if (!company || !title) throw new Error('Add the company and the job title, and we’ll look for the posting.');
+      const box = el.querySelector('#memfound');
+      const found = await call('want.findPosting', { company, title });
+      el.__found = found;
+      box.innerHTML = found.length ? `<p class="small"><b>Is one of these it?</b> If it’s close, that works too.</p>${found.map((f, i) => `<div class="card tight stack"><div class="row between"><b>${esc(f.title)} · ${esc(f.company)}</b>${tag(f.match === 'same job' ? 'Looks like the one' : 'Similar job there', f.match === 'same job' ? 'good' : 'info')}</div>
+<p class="small muted">${esc(f.when === 'unknown' ? '' : `Posted ${f.when} · `)}<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc((() => { try { return new URL(f.url).hostname.replace(/^www\./, ''); } catch { return 'Open'; } })())}</a></p>
+${f.description ? `<p class="small">${esc(f.description.slice(0, 280))}${f.description.length > 280 ? '…' : ''}</p>` : ''}
+<div class="row"><button class="btn secondary small" data-act="usefound" data-i="${i}" data-busy="Adding…">Use this one</button></div></div>`).join('')}
+<p class="small">None of these? <button class="btn link" data-act="tellus">Tell us about it instead</button></p>`
+        : '<div class="note">We couldn’t find that posting anywhere. No problem: tell us what you remember below, as loosely as you like.</div>';
+      if (!found.length) el.querySelector('#memtell').classList.remove('hidden');
+    }),
+    usefound: (b) => act(b, async () => {
+      const f = el.__found[Number(b.dataset.i)];
+      await add({ company: f.company, title: f.title, url: f.url, text: f.description });
+      ui.repaint();
+    }),
+    addmemory: (b) => act(b, async () => {
+      const company = el.querySelector('#memco').value.trim(), title = el.querySelector('#memtitle').value.trim(), notes = el.querySelector('#memtext').value.trim();
+      if (!company || !title) throw new Error('Add the company and the job title. The rest can be loose.');
+      await add({ company, title, notes });
+      ui.repaint();
+    }),
   });
+  const speak = el.querySelector('#memspeak');
+  if (speak) {
+    if (canSpeak()) { speak.append(micButton(el.querySelector('#memtext'))); speak.insertAdjacentHTML('beforeend', '<span class="tiny muted">Talk it through. We’ll type as you speak.</span>'); }
+    else speak.innerHTML = `<span class="tiny muted">Rather talk? ${esc(dictateHint().replace(/^p/, 'P'))}.</span>`;
+  }
 }
 
 // ----- Change one answer later, in an overlay (setup itself only runs the first time) -----

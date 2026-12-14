@@ -194,6 +194,7 @@ html.dark-app :is(.card, .list, .job, .stat, .modal) .btn.secondary:hover { back
 html.dark-app .card .btn.primary, html.dark-app .list .btn.primary, html.dark-app .modal .btn.primary { background: var(--plum-night); color: var(--eggshell); }
 html.dark-app .btn.primary:hover { color: var(--eggshell); }
 .theme-btn { text-decoration: none; }
+body.building .theme-btn { display: none; } /* setup is always plum */
 @media (max-width: 640px) { .theme-btn { display: none; } } /* on phones the choice lives in Account */
 [data-theme-pick][aria-pressed="true"] { background: var(--plum-night); color: var(--eggshell); }
 
