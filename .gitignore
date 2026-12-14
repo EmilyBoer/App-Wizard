@@ -5,3 +5,6 @@ app/dist/
 
 # A Claude key for tester copies. Never commit it.
 app/config/claude.json
+
+# The job feed key (Fantastic.jobs trial). Never commit it.
+app/config/jobfeed.json
