@@ -84,6 +84,38 @@ export function slimProfile(p) {
 
 // ---------- Voice ----------
 
+// ---------- Bullet vault: room to strengthen ----------
+
+/** Pick the bullets that would be stronger with a fact only the person knows, and ask one question for each. */
+export async function strengthenQuestions(claude, { roles }) {
+  const system = `You help someone strengthen the result lines on their resume.
+${TRUTH}
+Find up to 8 lines that would be clearly stronger with ONE fact only the person knows: the scale (how many, how much, how often), the outcome (what changed because of it), or their role (did they lead it or help).
+For each, write one short, friendly question that would get that fact, in plain words, as "you". Never suggest or guess a number. Skip lines that are already specific.
+Shape: {"items":[{"bulletId":string,"question":string,"why":"scale"|"outcome"|"role"}]}`;
+  const content = roles.map((r) => `${r.title} at ${r.company}\n${r.bullets.map((b) => `[${b.id}] ${b.text}`).join('\n')}`).join('\n\n');
+  const out = await claude.json({ system, content, maxTokens: 2000, fast: true });
+  const ids = new Set(roles.flatMap((r) => r.bullets.map((b) => b.id)));
+  return (out.items || []).filter((x) => x && ids.has(x.bulletId) && x.question).slice(0, 8)
+    .map((x) => ({ bulletId: x.bulletId, question: String(x.question).slice(0, 200), why: ['scale', 'outcome', 'role'].includes(x.why) ? x.why : 'scale' }));
+}
+
+const numbersIn = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]+$/, '').replace(/,/g, ''));
+
+/** Rewrite one line using only the line and the person's answer. Any number not in either is refused. */
+export async function rewriteBullet(claude, { text, question, answer }) {
+  const system = `Rewrite one resume result line using ONLY facts in the line and in the person's answer.
+${TRUTH}
+${STYLE}
+One line, starting with a strong verb. Add the new fact from the answer. Do not add any number, tool, title or claim that isn't in the line or the answer. If the answer adds nothing usable, return the line unchanged.
+Shape: {"text": string}`;
+  const out = await claude.json({ system, content: `Line: ${text}\nWe asked: ${question}\nTheir answer: ${answer}`, maxTokens: 300, fast: true });
+  const next = String(out.text || '').trim();
+  const allowed = new Set([...numbersIn(text), ...numbersIn(answer)]);
+  if (!next || numbersIn(next).some((n) => !allowed.has(n))) return { text, changed: false };
+  return { text: next, changed: next !== text };
+}
+
 export async function voiceGuide(claude, { samples, dials, never, profile, edits = [] }) {
   const system = `You describe how a person writes so cover letters and answers sound like them on a good day.
 ${TRUTH}

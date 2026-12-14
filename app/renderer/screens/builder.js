@@ -45,6 +45,14 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
       call('builder.prepareProfile').catch(() => {});
     } },
 
+  { id: 'found', enter: () => call('builder.vault'), ask: 'Let’s check your bullet vault.', help: 'We put your resumes together into one work history. This is where we get the facts right, because everything we write comes from here and we never make anything up.',
+    body: () => `<div id="vault" class="stack">${working('Opening your vault…')}</div>`,
+    mount(el, st, ui) { vaultScreen(el.querySelector('#vault'), ui); },
+    async next(el) {
+      const p = await call('profile.get');
+      if (p.conflicts.some((c) => c.chosen == null)) { toast('Settle the things that don’t match first. Pick whichever is right, or type it.', true); return false; }
+    } },
+
   { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in.', skip: 'I haven’t had interviews lately',
     body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
@@ -186,12 +194,6 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 <input type="password" id="key" placeholder="sk-ant-…" autocomplete="off"><div class="note alert hidden" id="err" role="alert"></div></div>`,
     async next(el) { const err = el.querySelector('#err'); err.classList.add('hidden'); try { await call('settings.save', { claudeKey: el.querySelector('#key').value }); await call('settings.testKey'); toast('Claude is connected. Reading your files now.'); call('builder.prepareProfile').then(() => call('builder.prepareWants')).catch(() => {}); } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); return false; } } },
 
-  { id: 'found', enter: () => call('builder.analyze'), ask: 'Here’s what we pulled from your resumes.', help: 'Fill in anything that’s missing. Everything we write for you comes from this, and we never make anything up.',
-    body: (st) => { const c = st.profile.contact || {}; return `<div class="grid">${[['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'City, State'], ['linkedin', 'LinkedIn link'], ['website', 'Website or portfolio']].map(([k, l]) => `<label class="field">${l}<input type="text" data-contact="${k}" value="${esc(c[k] || '')}"></label>`).join('')}</div>
-<div class="list"><div class="list-head">${st.profile.roles.length} job${st.profile.roles.length === 1 ? '' : 's'} · ${st.profile.years} years · ${st.profile.roles.reduce((n, r) => n + r.results, 0)} results in your bullet vault</div>${st.profile.roles.map((r) => `<div class="item"><div class="grow"><div>${esc(r.title)} <span class="muted">· ${esc(r.company)}</span></div><div class="small muted">${esc(r.start || '')} – ${esc(r.end || '')}</div></div></div>`).join('')}</div>
-${st.profile.checks ? `<div class="note info">${st.profile.checks} thing${st.profile.checks > 1 ? 's' : ''} didn’t match between your files, like different dates for the same job. We’ll keep them for you to sort out after setup, in Profile.</div>` : ''}`; },
-    mount(el) { el.querySelectorAll('[data-contact]').forEach((i) => (i.onchange = () => call('profile.setContact', { [i.dataset.contact]: i.value }))); } },
-
   { id: 'sweetspot', ask: 'Let’s pick the job titles that fit.', help: 'From your resumes and the jobs you added. Keep the ones that sound right, and add your own.', enter: () => call('builder.analyze'),
     body: (st) => `${st.want.summary ? `<p class="muted">${esc(st.want.summary)}</p>` : ''}
 <b class="small">Job titles we’ll look for</b><div class="row">${st.want.titles.map((t) => `<button class="chip" aria-pressed="true" data-act="deltitle" data-t="${esc(t)}">${esc(t)} ×</button>`).join('')}<input type="text" id="title" placeholder="Add a title, press Enter" style="width:240px"></div>
@@ -237,7 +239,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['resume', 'linkedin']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['found', 'sweetspot', 'rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
+const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['sweetspot', 'rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
 
 export async function render(root, params, app) {
@@ -457,6 +459,52 @@ ${section('How Margo works for you', [
 }
 
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
+// ----- The bullet vault, right after the resumes: settle, confirm, strengthen, edit -----
+async function vaultScreen(box, ui) {
+  const p = await call('profile.get');
+  const tips = await call('profile.strengthenList').catch(() => []);
+  const conflicts = p.conflicts.filter((c) => c.chosen == null);
+  const under = p.underselling.filter((u) => u.status === 'pending');
+  const open = tips.filter((t) => t.status === 'pending');
+  const done = tips.filter((t) => t.status === 'done');
+  const src = (x) => (x === 'you' ? 'you' : String(x || 'your files').replace(/\.(pdf|docx?|txt|md)$/i, ''));
+  const c = p.contact || {};
+  box.innerHTML = `<div class="row"><b>${p.roles.length} job${p.roles.length === 1 ? '' : 's'} · ${p.roles.reduce((n, r) => n + r.bullets.length, 0)} results</b><span class="small muted">${conflicts.length + under.length + open.length ? `${conflicts.length + under.length + open.length} thing${conflicts.length + under.length + open.length === 1 ? '' : 's'} to look at` : 'All checked. Nice.'}</span></div>
+${conflicts.length ? `<section class="card stack"><h2>Which is right?</h2><p class="small muted">Your files don’t agree on these. Pick what’s true, or type it.</p>
+${conflicts.map((k) => `<div class="stack-s" data-conflict="${k.id}"><b>${esc(k.label)}</b><div class="row">${k.options.map((o, i) => radio(k.id, o.value, `${o.value} (${src(o.source)})`, i === 0)).join('')}<label class="radio"><input type="radio" name="${k.id}" value="__other">Something else</label><input type="text" class="hidden" placeholder="Type it" style="width:200px"><button class="btn small secondary" data-act="settle" data-id="${k.id}">Save</button></div></div>`).join('')}</section>` : ''}
+${under.length ? `<section class="card stack"><h2>Is this true?</h2><p class="small muted">We found these in your other files, but not on your main resume. Add the ones that are true.</p>
+${under.map((u) => `<div class="stack-s" data-under="${u.id}"><div>${esc(u.text)}</div><div class="small muted">Found in ${esc(src(u.source))}${u.company ? ` · ${esc(u.company)}` : ''}</div><textarea class="hidden u-edit" style="min-height:60px">${esc(u.text)}</textarea><div class="row"><button class="btn small secondary" data-act="under" data-id="${u.id}" data-d="added">Yes, add it</button><button class="btn small" data-act="underedit" data-id="${u.id}">Not quite, let me fix it</button><button class="btn small" data-act="under" data-id="${u.id}" data-d="no">No</button></div></div>`).join('')}</section>` : ''}
+${open.length || done.length ? `<section class="card stack"><h2>Room to strengthen</h2><p class="small muted">A fact only you know makes these land. Answer in a few words and we’ll rewrite the line from your answer. We never guess a number.</p>
+${open.map((t) => `<div class="stack-s strengthen" data-tip="${t.id}"><div class="small muted">${esc(t.role)}</div><div class="tip-line">${esc(t.text)}</div><label class="field">${esc(t.question)}<input type="text" class="t-answer" placeholder="Your answer"></label><div class="row"><button class="btn small secondary" data-act="tip" data-id="${t.id}" data-busy="Rewriting…">Update the line</button><button class="btn small" data-act="tipskip" data-id="${t.id}">Leave it as is</button></div></div>`).join('')}
+${done.map((t) => `<div class="stack-s" data-tip="${t.id}">${tag('Updated', 'good')}<div>${esc(t.text)}</div><div class="row"><button class="btn small" data-act="tipundo" data-id="${t.id}">Undo</button></div></div>`).join('')}</section>` : ''}
+<section class="list"><div class="list-head">Your jobs and results</div>
+${p.roles.map((r) => `<details class="item" style="display:block"><summary class="row" style="cursor:pointer"><span class="grow"><b>${esc(r.title)}</b> · ${esc(r.company)} <span class="small muted">· ${esc(r.start || '')} – ${esc(r.end || '')} · ${r.bullets.length} result${r.bullets.length === 1 ? '' : 's'}</span></span><span class="small">Edit</span></summary>
+<div class="stack-s" style="margin-top:12px"><div class="row"><input type="text" value="${esc(r.title)}" data-role="${r.id}" data-f="title" style="flex:1 1 200px" aria-label="Title"><input type="text" value="${esc(r.company)}" data-role="${r.id}" data-f="company" style="flex:1 1 200px" aria-label="Company"><input type="text" value="${esc(r.start)}" data-role="${r.id}" data-f="start" style="width:110px" aria-label="Start"><input type="text" value="${esc(r.end)}" data-role="${r.id}" data-f="end" style="width:110px" aria-label="End"></div>
+${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="min-height:44px;flex:1 1 300px">${esc(b.text)}</textarea><button class="btn small" data-act="delbullet" data-id="${b.id}">Delete</button></div>`).join('')}</div></details>`).join('') || '<div class="item muted">No jobs yet. Add a resume and we’ll fill this in.</div>'}</section>
+<details class="card"><summary style="cursor:pointer"><b>Your contact details</b> <span class="small muted">${esc([c.name, c.email].filter(Boolean).join(' · '))}</span></summary><div class="grid" style="margin-top:12px">${[['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'City, State'], ['linkedin', 'LinkedIn link'], ['website', 'Website or portfolio']].map(([k, l]) => `<label class="field">${l}<input type="text" data-contact="${k}" value="${esc(c[k] || '')}"></label>`).join('')}</div></details>
+<div class="row"><a class="btn" href="#/build/resume">+ Add another resume</a></div>`;
+  const again = () => vaultScreen(box, ui);
+  box.querySelectorAll('[data-conflict] input[type=radio]').forEach((r) => (r.onchange = () => r.closest('.row').querySelector('input[type=text]').classList.toggle('hidden', r.value !== '__other')));
+  box.querySelectorAll('[data-bullet]').forEach((t) => (t.onchange = () => call('profile.updateBullet', { bulletId: t.dataset.bullet, text: t.value }).then(() => toast('Saved.'))));
+  box.querySelectorAll('[data-role]').forEach((t) => (t.onchange = () => call('profile.updateRole', { roleId: t.dataset.role, [t.dataset.f]: t.value }).then(() => toast('Saved.'))));
+  box.querySelectorAll('[data-contact]').forEach((t) => (t.onchange = () => call('profile.setContact', { [t.dataset.contact]: t.value })));
+  on(box, {
+    settle: async (b) => {
+      const row = box.querySelector(`[data-conflict="${b.dataset.id}"]`);
+      let value = row.querySelector('input[type=radio]:checked')?.value;
+      if (value === '__other') value = row.querySelector('input[type=text]').value.trim();
+      if (!value) return toast('Pick one, or type what’s right.', true);
+      await call('profile.settle', { conflictId: b.dataset.id, value }); again();
+    },
+    under: async (b) => { const ed = box.querySelector(`[data-under="${b.dataset.id}"] .u-edit`); await call('profile.undersell', { itemId: b.dataset.id, decision: b.dataset.d, text: ed && !ed.classList.contains('hidden') ? ed.value : undefined }); again(); },
+    underedit: (b) => { const row = box.querySelector(`[data-under="${b.dataset.id}"]`); row.querySelector('.u-edit').classList.remove('hidden'); row.querySelector('.u-edit').focus(); b.remove(); },
+    tip: (b) => act(b, async () => { const ans = box.querySelector(`[data-tip="${b.dataset.id}"] .t-answer`).value; const r = await call('profile.answerStrengthen', { id: b.dataset.id, answer: ans }); if (!r.changed) toast('We kept the line as it was. Your answer didn’t add a new fact we could use.'); again(); }),
+    tipskip: async (b) => { await call('profile.skipStrengthen', { id: b.dataset.id }); again(); },
+    tipundo: async (b) => { await call('profile.undoStrengthen', { id: b.dataset.id }); again(); },
+    delbullet: async (b) => { await call('profile.removeBullet', { bulletId: b.dataset.id }); again(); },
+  });
+}
+
 let fitExtra = 0;
 let writingExtra = 0;
 let writingDials = false;

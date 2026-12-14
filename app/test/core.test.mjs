@@ -392,3 +392,24 @@ test('interviews from memory: add by company and title, or find the old posting'
   const used = await api2.call('want.addExample', { kind: 'interviewed', company: found[0].company, title: found[0].title, url: found[0].url, text: found[0].description });
   assert.equal(used.found, true); assert.equal(used.text, 'Own the CMS.');
 });
+
+test('bullet vault: strengthen asks, rewrites from the answer only, refuses invented numbers', async () => {
+  const { api, factory } = newApi({ claude: fakeClaude({
+    'strengthen the result lines': (sys, content) => { const id = String(content).match(/\[(b_[a-z0-9]+)\]/i)?.[1]; return { items: [{ bulletId: id, question: 'About how many pages?', why: 'scale' }, { bulletId: 'b_fake', question: 'x', why: 'scale' }] }; },
+    'Rewrite one resume result line': (sys, content) => (/40/.test(content) ? { text: 'Published 40 pages a month across three brands.' } : { text: 'Published 900 pages a month.' }),
+  }) });
+  void factory;
+  await api.call('auth.create', { name: 'Jordan Lee', email: 'jordan@example.com', password: 'longenough' });
+  await api.call('profile.addRole', { title: 'Web Producer', company: 'Fernway', start: '2022', end: 'present', bullets: [] });
+  await api.call('profile.addBullet', { company: 'Fernway', text: 'Published pages for three brands.' });
+  const list = await api.call('profile.strengthen');
+  assert.equal(list.length, 1); assert.equal(list[0].question, 'About how many pages?');
+  const bad = await api.call('profile.answerStrengthen', { id: list[0].id, answer: 'a lot' });
+  assert.equal(bad.changed, false); // 900 isn't in the line or the answer
+  await api.call('profile.undoStrengthen', { id: list[0].id });
+  const again = (await api.call('profile.strengthenList'))[0];
+  const good = await api.call('profile.answerStrengthen', { id: again.id, answer: 'about 40 a month' });
+  assert.equal(good.changed, true);
+  const p = await api.call('profile.get');
+  assert.match(p.roles[0].bullets[0].text, /40 pages/);
+});

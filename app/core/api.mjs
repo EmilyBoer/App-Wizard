@@ -43,7 +43,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
   const accounts = new Accounts(base);
   let session = null; // { account, store }
   const sessionFile = path.join(base, 'session.json');
-  if (persistSession) try { const s = JSON.parse(fs.readFileSync(sessionFile, 'utf8')); const a = accounts.list().find((x) => x.id === s.id); if (a) session = { account: accounts.public(a), store: accounts.storeFor(a.id) }; } catch {}
+  if (persistSession) try { const s = JSON.parse(fs.readFileSync(sessionFile, 'utf8')); const a = accounts.list().find((x) => x.id === s.id); if (a) session = { account: accounts.public(a), store: accounts.storeFor(a.id), epoch: accounts.epoch(a.id) }; } catch {}
 
   const busy = new Map();
   const store = () => { if (!session) throw new UserError('Please log in.'); return session.store; };
@@ -206,6 +206,55 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'profile.settle': ({ conflictId, value }) => store().set('profile', settleConflict(store().get('profile'), conflictId, value)),
     'profile.undersell': ({ itemId, decision, text }) => store().set('profile', decideUnderselling(store().get('profile'), itemId, decision, text)),
     // A LinkedIn link in any form (a username, linkedin.com/in/…, a full link) becomes https://www.linkedin.com/in/username.
+    // Room to strengthen: one question per vague line; the answer, and only the answer, goes in.
+    'profile.strengthen': () => once('profile.strengthen', async () => {
+      const p = store().get('profile');
+      const all = p.roles.flatMap((r) => r.bullets.map((b) => b.id));
+      const known = new Set((p.strengthen || []).map((x) => x.bulletId));
+      if (claudeReady() && all.length && !all.every((bid) => known.has(bid) || (p.strengthenSeen || []).includes(bid))) {
+        const fresh = p.roles.map((r) => ({ ...r, bullets: r.bullets.filter((b) => !known.has(b.id) && !(p.strengthenSeen || []).includes(b.id)) })).filter((r) => r.bullets.length);
+        const items = fresh.length ? await ai.strengthenQuestions(claude(), { roles: fresh }) : [];
+        store().update('profile', (x) => {
+          x.strengthen = [...(x.strengthen || []), ...items.map((i) => ({ id: id('q_'), ...i, status: 'pending' }))];
+          x.strengthenSeen = [...new Set([...(x.strengthenSeen || []), ...fresh.flatMap((r) => r.bullets.map((b) => b.id))])];
+        });
+      }
+      return methods['profile.strengthenList']();
+    }),
+    'profile.strengthenList': () => {
+      const p = store().get('profile');
+      const find = (bid) => { for (const r of p.roles) { const b = r.bullets.find((x) => x.id === bid); if (b) return { b, r }; } return null; };
+      return (p.strengthen || []).filter((x) => x.status !== 'skipped').map((x) => { const f = find(x.bulletId); return f ? { ...x, text: f.b.text, role: `${f.r.title} · ${f.r.company}` } : null; }).filter(Boolean);
+    },
+    'profile.answerStrengthen': async ({ id: qid, answer }) => {
+      answer = String(answer || '').trim();
+      if (!answer) throw new UserError('Type your answer first.');
+      const p = store().get('profile');
+      const item = (p.strengthen || []).find((x) => x.id === qid);
+      if (!item) throw new UserError('That question is already done.');
+      let bullet; for (const r of p.roles) bullet ||= r.bullets.find((b) => b.id === item.bulletId);
+      if (!bullet) throw new UserError('That line was removed.');
+      const out = await ai.rewriteBullet(claude(), { text: bullet.text, question: item.question, answer });
+      store().update('profile', (x) => {
+        const it = x.strengthen.find((y) => y.id === qid);
+        for (const r of x.roles) for (const b of r.bullets) if (b.id === item.bulletId) { it.before = b.text; b.text = out.text; b.confirmed = true; b.sources = [...new Set([...(b.sources || []), 'you'])]; }
+        it.status = out.changed ? 'done' : 'kept'; it.answer = answer;
+      });
+      return { changed: out.changed, text: out.text };
+    },
+    'profile.skipStrengthen': ({ id: qid }) => store().update('profile', (x) => { const it = (x.strengthen || []).find((y) => y.id === qid); if (it) it.status = 'skipped'; }),
+    'profile.undoStrengthen': ({ id: qid }) => store().update('profile', (x) => {
+      const it = (x.strengthen || []).find((y) => y.id === qid);
+      if (!it?.before) return;
+      for (const r of x.roles) for (const b of r.bullets) if (b.id === it.bulletId) b.text = it.before;
+      it.status = 'pending'; delete it.before;
+    }),
+    'builder.vault': async () => {
+      await methods['builder.prepareProfile']();
+      if (!methods['builder.status']().profileBuilt && methods['builder.status']().hasResume) await methods['builder.buildProfile']();
+      if (claudeReady()) { try { await methods['profile.strengthen'](); } catch { /* questions are a bonus; the vault still shows */ } }
+      return methods['builder.status']();
+    },
     'profile.setLinkedIn': ({ value }) => {
       const v = String(value || '').trim();
       if (!v) return store().update('profile', (p) => { p.contact = { ...p.contact, linkedin: '' }; });

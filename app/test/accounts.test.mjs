@@ -197,3 +197,14 @@ test('npm run demo builds a filled-in account and a blank one, offline', async (
   const accts = JSON.parse((await import('node:fs')).readFileSync(`${base}/accounts.json`, 'utf8'));
   assert.equal(accts.filter((a) => a.email === 'jordan.ellis@example.com').length, 1);
 });
+
+test('on your own computer, a restart keeps you signed in', async () => {
+  const { createApi } = await import('../core/api.mjs');
+  const { tmpDir, fakeClaude, fakeFetch } = await import('./helpers.mjs');
+  const base = tmpDir();
+  const a = createApi({ base, fetchImpl: fakeFetch(), claudeFactory: fakeClaude() });
+  await a.call('auth.create', { name: 'Jordan Lee', email: 'jordan@example.com', password: 'longenough' });
+  const b = createApi({ base, fetchImpl: fakeFetch(), claudeFactory: fakeClaude() });
+  const st = await b.call('auth.status');
+  assert.equal(st.loggedIn, true);
+});
