@@ -20,10 +20,13 @@ export async function renderDesigner(el, { dark = false } = {}) {
   <section class="dz-preview" aria-label="Live preview">
     <div class="row between dz-bar"><b id="dz-name"></b><span id="dz-fit" class="small muted" aria-live="polite"></span></div>
     <div class="dz-stage" id="dz-stage"><div class="dz-scale" id="dz-scale"><iframe id="dz-frame" title="Resume preview" scrolling="no"></iframe><div id="dz-breaks"></div></div></div>
+    <div class="row between"><b>Your cover letter</b><span class="small muted">Always matches your resume.</span></div>
+    <div class="dz-stage" id="dz-lstage"><div class="dz-scale" id="dz-lscale"><iframe id="dz-lframe" title="Cover letter preview" scrolling="no"></iframe></div></div>
   </section>
 </div>`;
   const panel = el.querySelector('.dz-panel');
   const frame = el.querySelector('#dz-frame');
+  el.querySelector('#dz-lframe').onload = () => fit();
 
   const seg = (key, value, opts) => `<div class="seg" role="group">${opts.map(([v, l, icon]) => `<button type="button" data-set="${key}" data-val='${JSON.stringify(v)}' aria-pressed="${JSON.stringify(v) === JSON.stringify(value)}">${icon || ''}${l}</button>`).join('')}</div>`;
   const group = (id, title, body, open = true) => `<details class="dz-group" data-g="${id}" ${open ? 'open' : ''}><summary>${title}</summary><div class="dz-body">${body}</div></details>`;
@@ -94,8 +97,9 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
   let previewSeq = 0;
   async function paintPreview() {
     const seq = ++previewSeq;
-    const { html } = await call('design.preview');
+    const { html, letter } = await call('design.preview');
     if (seq !== previewSeq) return;
+    const lf = el.querySelector('#dz-lframe'); if (lf && letter) lf.srcdoc = letter;
     el.querySelector('#dz-name').textContent = d.mode === 'own' && d.ownBuilt ? 'Your own design' : `${d.presets[d.template]?.label || 'Custom'}${isCustomized() ? ' (customized)' : ''}`;
     frame.srcdoc = html;
   }
@@ -131,6 +135,15 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
     scaleBox.style.left = Math.max(pad, (stage.clientWidth - pw * scale) / 2) + 'px';
     scaleBox.style.top = pad + 'px';
     stage.style.height = ph * scale + pad * 2 + 'px';
+    // The cover letter underneath, at the same scale.
+    const lstage = el.querySelector('#dz-lstage'), lbox = el.querySelector('#dz-lscale'), lf = el.querySelector('#dz-lframe');
+    if (lstage && lf?.contentDocument?.documentElement) {
+      const lh = Math.max(PAGE_PX[d.paper === 'a4' ? 'a4' : 'letter'][1], lf.contentDocument.documentElement.scrollHeight);
+      lf.style.width = pw + 'px'; lf.style.height = lh + 'px';
+      lbox.style.transform = `scale(${scale})`; lbox.style.width = pw + 'px';
+      lbox.style.left = Math.max(pad, (lstage.clientWidth - pw * scale) / 2) + 'px'; lbox.style.top = pad + 'px';
+      lstage.style.height = lh * scale + pad * 2 + 'px';
+    }
   }
   const ro = new ResizeObserver(() => fit());
   ro.observe(el.querySelector('#dz-stage'));

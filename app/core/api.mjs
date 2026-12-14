@@ -463,7 +463,21 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const resume = { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 4).map((r) => ({ ...r, bullets: r.bullets.slice(0, 4) })), skills: p.skills.slice(0, 12).map((s) => s.name), education: p.education, certifications: p.certifications };
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       const design = override ? { ...store().get('design'), ...override } : store().get('design');
-      return { html: resumeHtml(resume, design), resume };
+      // The cover letter is the resume's pair: same name, fonts and colors, previewed underneath.
+      let letterDoc = ''; try { letterDoc = letterHtml(SAMPLE_LETTER.letter, p.contact, design, SAMPLE_LETTER.job); } catch { /* the resume still previews */ }
+      return { html: resumeHtml(resume, design), letter: letterDoc, resume };
+    },
+    // Pick your look: every design filled with your own history, each with its matching cover letter (they're a pair).
+    'design.looks': () => {
+      const p = store().get('profile'), base = store().get('design');
+      const resume = { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 3).map((r) => ({ ...r, bullets: r.bullets.slice(0, 3) })), skills: p.skills.slice(0, 10).map((x) => x.name), education: p.education, certifications: p.certifications };
+      if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
+      const { letter, job } = SAMPLE_LETTER;
+      const looks = Object.entries(PRESETS).map(([k, v]) => {
+        const d = normalizeDesign({ ...base, ...v, template: k, mode: 'template' });
+        return { id: k, label: v.label, note: v.note, resume: resumeHtml(resume, d), letter: letterHtml(letter, p.contact, d, job) };
+      });
+      return { looks, chosen: base.mode === 'own' ? 'own' : base.template || null, keep: base.keep ?? null };
     },
     // Template cards use pictures that ship with the app; only your own design needs drawing.
     'design.thumbnails': () => {
@@ -1134,6 +1148,11 @@ async function inBatches(items, size, fn) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => { while (next < items.length) await fn(items[next++]); }));
 }
+
+const SAMPLE_LETTER = {
+  letter: { greeting: 'Dear hiring team,', closing: 'Thank you,', paragraphs: ['This is a sample, so you can see how your cover letters will look next to your resume. Every real letter is written fresh for the job, in your voice, from your bullet vault.', 'It uses the same name, fonts and colors as your resume, so the two always arrive as a matching pair.'] },
+  job: { company: 'The company', title: 'The job you’re applying for' },
+};
 
 export class UserError extends Error { constructor(m) { super(m); this.name = 'UserError'; } }
 

@@ -543,7 +543,7 @@ details.fold[open] > summary::before { transform: rotate(90deg); }
 .designer { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
 /* The settings run the full length of the page (no box to scroll inside); the preview stays in view beside them. */
 .dz-panel { display: flex; flex-direction: column; gap: 8px; }
-.dz-preview { position: sticky; top: 84px; }
+.dz-preview { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; } /* resume, then its cover letter underneath */
 .dz-group { border-radius: var(--r-md); background: var(--paper); }
 .dz-group > summary { list-style: none; cursor: pointer; padding: 12px 14px; font-weight: 700; display: flex; justify-content: space-between; min-height: 44px; align-items: center; }
 .dz-group > summary::-webkit-details-marker { display: none; }
@@ -692,3 +692,15 @@ details[open] > summary { margin-bottom: var(--s3); }
 /* Bullet vault: a line with room to strengthen sits in a soft pink outline */
 .tip-line { padding: 12px 14px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1.5px var(--pink); background: var(--paper-white); color: var(--plum-night); }
 .strengthen + .strengthen { border-top: 1px solid var(--line); padding-top: var(--s4); }
+
+/* Pick your look: each design shown as a resume and cover letter pair */
+.looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.look { border: 0; border-radius: var(--r-md); padding: 10px; background: var(--paper-white); color: var(--plum-night); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; box-shadow: inset 0 0 0 1.5px var(--mist); font: inherit; }
+.look:hover { box-shadow: inset 0 0 0 1.5px var(--plum-night); }
+.look[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--plum-night); }
+.look[aria-pressed="true"] b::after { content: " ✓"; }
+.look-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.look-own { flex-direction: row; justify-content: space-between; align-items: center; padding: 14px 16px; }
+@media (max-width: 640px) { .looks { grid-template-columns: minmax(0, 1fr); } }
+.dz-preview > * { flex-shrink: 0; } /* the scroll box must never squash the pages */
+.look .muted { color: var(--plum); }

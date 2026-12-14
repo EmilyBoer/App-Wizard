@@ -53,6 +53,35 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
       if (p.conflicts.some((c) => c.chosen == null)) { toast('Settle the things that don’t match first. Pick whichever is right, or type it.', true); return false; }
     } },
 
+  { id: 'keep', ask: 'Pick your look.', help: 'Here’s your resume in every style, filled with your own work history, next to the cover letter that goes with it. The two always match. Pick one of ours, or keep the design of a resume you already have. Don’t worry, you can change it any time in Profile, Resume design.',
+    body: () => '<div id="looks" class="stack">' + working('Laying out your resume in every style…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#looks');
+      const [{ looks, chosen }, sources] = await Promise.all([call('design.looks'), call('own.sources')]);
+      let pick = chosen && chosen !== 'own' ? `look:${chosen}` : null;
+      box.innerHTML = `<h3>Our designs</h3><div class="looks">${looks.map((l) => `<button type="button" class="look" data-pick="look:${l.id}" aria-pressed="${pick === `look:${l.id}`}"><span class="look-pair"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:resume"></iframe></span><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:letter"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`).join('')}</div>
+${sources.length ? `<h3>Or keep the design of one of your resumes</h3><p class="small muted">We rebuild it, fonts and all, then show ours next to yours so you can compare. Your cover letters get the same header.</p><div class="stack-s">${sources.map((x) => `<button type="button" class="look look-own" data-pick="own:${x.id}" aria-pressed="false"><b>${esc(x.name)}</b><span class="tiny muted">Keep this design</span></button>`).join('')}</div>` : ''}`;
+      const docs = Object.fromEntries(looks.flatMap((l) => [[`${l.id}:resume`, l.resume], [`${l.id}:letter`, l.letter]]));
+      box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = docs[f.dataset.doc]; });
+      const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
+      fit(); window.addEventListener('resize', fit, { passive: true });
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; box.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+      el.__pick = () => pick;
+    },
+    async next(el) {
+      const pick = el.__pick?.();
+      if (!pick) { toast('Pick a look. You can change it any time.', true); return false; }
+      const [kind, id] = pick.split(':');
+      if (kind === 'look') { await call('own.choose', { keep: false }); await call('design.applyPreset', { id }); return; }
+      await call('own.choose', { keep: true });
+      await call('own.start', { id });
+    } },
+
+  { id: 'fonts', when: (st) => st.keep === true && st.ownFonts > 0, ask: 'Your resume uses these fonts.', help: 'To match your design exactly, we need each one. Upload any that are missing now, or do it later in Profile, Resume design. Until then we use the closest free match.', skip: 'Do this later',
+    body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
+
+  { id: 'design', ask: (st) => (st.keep ? 'Here’s your design, rebuilt.' : 'Now make it yours.'), help: (st) => (st.keep ? 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.' : 'Fine-tune the layout, colors, fonts and spacing. Your cover letter changes with it, so the two always match. Don’t worry, you can change any of this later in Profile, Resume design.'), custom: true },
+
   { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in.', skip: 'I haven’t had interviews lately',
     body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
@@ -103,6 +132,7 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
     } },
 
   // Not asked in setup (default: the past 2 weeks); changed in Profile.
+
   { id: 'recent', when: () => false, ask: 'How recent should jobs be?', help: 'Fresh postings get more attention from employers, and older ones are often already filled or closed. Jobs that don’t show a date always show up.',
     body: (st) => { const v = st.want.maxAgeDays ?? 14; return `<div class="row">${[[3, 'Past 3 days'], [7, 'Past week'], [14, 'Past 2 weeks'], [30, 'Past month'], [0, 'Any time']].map(([n, l]) => radio('age', String(n), l, Number(v) === n)).join('')}</div>`; },
     next: (el) => call('want.save', { maxAgeDays: Number(el.querySelector('input[name=age]:checked')?.value ?? 14) }) },
@@ -125,6 +155,21 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
     body: (st) => { const all = [...new Set(['Sales targets', 'Night or weekend shifts', 'Relocation', 'Unpaid trial work', 'On-call', ...(st.want.dealBreakers || [])])]; return `<div class="row">${all.map((d) => chip(d, (st.want.dealBreakers || []).includes(d), `data-d="${esc(d)}"`)).join('')}</div><input type="text" id="deal" placeholder="Add your own, press Enter" style="max-width:320px">`; },
     mount(el) { el.querySelectorAll('[data-d]').forEach((c) => (c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'))); const d = el.querySelector('#deal'); d.onkeydown = (e) => { if (e.key === 'Enter' && d.value.trim()) { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.dataset.d = d.value.trim(); c.textContent = d.value.trim(); c.setAttribute('aria-pressed', 'true'); c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); d.previousElementSibling.append(c); d.value = ''; } }; },
     next: (el) => call('want.save', { dealBreakers: [...el.querySelectorAll('[data-d][aria-pressed=true]')].map((c) => c.dataset.d) }) },
+
+  { id: 'sweetspot', when: () => false, ask: 'Let’s pick the job titles that fit.', help: 'From your resumes and the jobs you added. Keep the ones that sound right, and add your own.', enter: () => call('builder.analyze'),
+    body: (st) => `${st.want.summary ? `<p class="muted">${esc(st.want.summary)}</p>` : ''}
+<b class="small">Job titles we’ll look for</b><div class="row">${st.want.titles.map((t) => `<button class="chip" aria-pressed="true" data-act="deltitle" data-t="${esc(t)}">${esc(t)} ×</button>`).join('')}<input type="text" id="title" placeholder="Add a title, press Enter" style="width:240px"></div>
+${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b class="small">These might fit too. Keep them?</b><div class="row">${st.want.suggestedTitles.filter((x) => x.accepted == null).map((x) => `<span class="chip suggest">${esc(x.title)} <button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="1" style="color:var(--good)">Yes</button><button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="0">No</button></span>`).join('')}</div>` : ''}`,
+    mount(el, st, ui) {
+      const t = el.querySelector('#title'); t.onkeydown = async (e) => { if (e.key === 'Enter' && t.value.trim()) { await call('want.save', { titles: [...st.want.titles, t.value.trim()] }); ui.repaint(); } };
+      on(el, {
+        deltitle: async (b) => { await call('want.save', { titles: st.want.titles.filter((x) => x !== b.dataset.t) }); ui.repaint(); },
+        sugg: async (b) => { const sug = st.want.suggestedTitles.map((x) => (x.title === b.dataset.t ? { ...x, accepted: b.dataset.v === '1' } : x)); await call('want.save', { suggestedTitles: sug, ...(b.dataset.v === '1' ? { titles: [...st.want.titles, b.dataset.t] } : {}) }); ui.repaint(); },
+      });
+    },
+    next(el, st) { if (!st.want.titles.length) { toast('Keep at least one job title.', true); return false; } } },
+
+  { id: 'rate', ask: 'Let’s find your fit.', help: 'These are real jobs, open today, found with your answers. Say yes or no to each. Every answer teaches us which titles and kinds of work fit you, before your first morning batch.', custom: true },
 
   { id: 'writing', ask: 'Let’s build your writing voice.', help: 'We want everything we write to sound like you on a good day. Share a few things you wrote in your own words: a long email to a friend, a LinkedIn post, a note to a coworker. Casual is good. That’s where your voice lives. We only use it to learn how you write.',
     body: (st) => {
@@ -194,52 +239,12 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 <input type="password" id="key" placeholder="sk-ant-…" autocomplete="off"><div class="note alert hidden" id="err" role="alert"></div></div>`,
     async next(el) { const err = el.querySelector('#err'); err.classList.add('hidden'); try { await call('settings.save', { claudeKey: el.querySelector('#key').value }); await call('settings.testKey'); toast('Claude is connected. Reading your files now.'); call('builder.prepareProfile').then(() => call('builder.prepareWants')).catch(() => {}); } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); return false; } } },
 
-  { id: 'sweetspot', when: () => false, ask: 'Let’s pick the job titles that fit.', help: 'From your resumes and the jobs you added. Keep the ones that sound right, and add your own.', enter: () => call('builder.analyze'),
-    body: (st) => `${st.want.summary ? `<p class="muted">${esc(st.want.summary)}</p>` : ''}
-<b class="small">Job titles we’ll look for</b><div class="row">${st.want.titles.map((t) => `<button class="chip" aria-pressed="true" data-act="deltitle" data-t="${esc(t)}">${esc(t)} ×</button>`).join('')}<input type="text" id="title" placeholder="Add a title, press Enter" style="width:240px"></div>
-${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b class="small">These might fit too. Keep them?</b><div class="row">${st.want.suggestedTitles.filter((x) => x.accepted == null).map((x) => `<span class="chip suggest">${esc(x.title)} <button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="1" style="color:var(--good)">Yes</button><button class="btn small" data-act="sugg" data-t="${esc(x.title)}" data-v="0">No</button></span>`).join('')}</div>` : ''}`,
-    mount(el, st, ui) {
-      const t = el.querySelector('#title'); t.onkeydown = async (e) => { if (e.key === 'Enter' && t.value.trim()) { await call('want.save', { titles: [...st.want.titles, t.value.trim()] }); ui.repaint(); } };
-      on(el, {
-        deltitle: async (b) => { await call('want.save', { titles: st.want.titles.filter((x) => x !== b.dataset.t) }); ui.repaint(); },
-        sugg: async (b) => { const sug = st.want.suggestedTitles.map((x) => (x.title === b.dataset.t ? { ...x, accepted: b.dataset.v === '1' } : x)); await call('want.save', { suggestedTitles: sug, ...(b.dataset.v === '1' ? { titles: [...st.want.titles, b.dataset.t] } : {}) }); ui.repaint(); },
-      });
-    },
-    next(el, st) { if (!st.want.titles.length) { toast('Keep at least one job title.', true); return false; } } },
-
-  { id: 'rate', ask: 'Let’s find your fit.', help: 'These are real jobs, open today, found with your answers. Say yes or no to each. Every answer teaches us which titles and kinds of work fit you, before your first morning batch.', custom: true },
-
-  { id: 'keep', ask: 'Now, how should your resumes look?', help: 'We can rebuild your current resume’s design, fonts and all, so every resume we tailor looks like yours. Or pick one of our 8 designs, shown with your own history.',
-    body: (st) => `<div class="own-choice">
-<button type="button" class="choice-card" data-keep="1" aria-pressed="${st.keep === true}"><span class="choice-mini" aria-hidden="true"><i></i><i></i><i></i></span><b>Keep my current design</b><span class="small muted">We rebuild it to match, then you compare the two side by side.</span></button>
-<button type="button" class="choice-card" data-keep="0" aria-pressed="${st.keep === false}"><span class="choice-mini alt" aria-hidden="true"><i></i><i></i><i></i></span><b>Use one of our designs</b><span class="small muted">Pick a design on the next screen. Change it any time in Profile.</span></button></div>
-<div id="srcbox" class="stack-s"></div>`,
-    async mount(el, st) {
-      const sources = await call('own.sources');
-      const box = el.querySelector('#srcbox');
-      const sync = () => { const k = el.querySelector('[data-keep][aria-pressed=true]')?.dataset.keep; box.innerHTML = k === '1' ? sourceList(sources) : ''; };
-      el.querySelectorAll('[data-keep]').forEach((b) => (b.onclick = () => { el.querySelectorAll('[data-keep]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); sync(); }));
-      sync(); void st;
-    },
-    async next(el) {
-      const k = el.querySelector('[data-keep][aria-pressed=true]')?.dataset.keep;
-      if (!k) { toast('Pick one.', true); return false; }
-      if (k === '0') return call('own.choose', { keep: false });
-      const src = el.querySelector('input[name=src]:checked, input[name=src][type=hidden]')?.value;
-      if (!src) { toast('Add your resume as a PDF, Word file or screenshot to keep its design, or pick a new design.', true); return false; }
-      await call('own.start', { id: src });
-    } },
-
-  { id: 'fonts', when: (st) => st.keep === true && st.ownFonts > 0, ask: 'Your resume uses these fonts.', help: 'To match your design exactly, we need each one. Upload any that are missing now, or do it later in Profile, Resume design. Until then we use the closest free match.', skip: 'Do this later',
-    body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
-
-  { id: 'design', ask: (st) => (st.keep ? 'Here’s your design, rebuilt.' : 'How should your resume look?'), help: (st) => (st.keep ? 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.' : 'Pick a template, then make it yours: layout, sidebar, section order, color, fonts and spacing. The preview is your real resume and changes as you go.'), custom: true },
-
   { id: 'done', ask: 'Your job search is built.', help: 'Every morning, we check for new jobs that fit and get your best matches ready to apply. Change any answer later in Profile.', custom: true },
+
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
+const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Your resume', ['keep', 'fonts', 'design']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
 
 export async function render(root, params, app) {
