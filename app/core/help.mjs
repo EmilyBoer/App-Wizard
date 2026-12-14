@@ -29,7 +29,7 @@ A Word download is being considered for a later version.` },
 Files are named like Jordan_Lee_Resume_Company_Role.pdf so you can tell them apart in an application form.` },
   { id: 'linkedin', title: 'Adding your LinkedIn', tags: 'linkedin profile pdf export data screenshots', body: `Margo can't open LinkedIn links: LinkedIn doesn't allow other apps to read profiles. These ways work better anyway:
 
-Save to PDF (fastest): open your LinkedIn profile, press More (or Resources), then Save to PDF. Drop the file into Setup, Your materials.
+Save to PDF (fastest): open your LinkedIn profile, press the three dots (…) under your name, just below your connections (on some screens it says More or Resources), then Save to PDF. Drop the file into Setup, Your materials.
 
 Download your data (most complete): LinkedIn Settings, Data privacy, Get a copy of your data. Pick "Want something in particular?" and choose Positions, Profile, Skills and Recommendations. LinkedIn emails you a file in about 10 minutes. Drop the .zip's files in.
 

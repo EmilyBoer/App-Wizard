@@ -63,7 +63,7 @@ async function materials(ctx) {
   <h2>Add your LinkedIn</h2>
   <p class="muted">We can’t open LinkedIn links: LinkedIn doesn’t allow it. These take a minute and work better anyway.</p>
   <div class="grid">
-    <div class="card tight">${tag('Fastest', 'good')}<b>Save your profile as a PDF</b><span class="small muted">On your LinkedIn profile, press <b>More</b>, then <b>Save to PDF</b>. Drop the file here.</span></div>
+    <div class="card tight">${tag('Fastest', 'good')}<b>Save your profile as a PDF</b><span class="small muted">On your LinkedIn profile, press the <b>three dots (…)</b> under your name, then <b>Save to PDF</b>. Drop the file here.</span></div>
     <div class="card tight">${tag('Most complete', 'info')}<b>Download your LinkedIn data</b><span class="small muted">Settings, Data privacy, <b>Get a copy of your data</b>. Includes every role, skill and recommendation.</span></div>
     <div class="card tight">${tag('Also fine', 'muted')}<b>Screenshots</b><span class="small muted">Screenshots of your experience section work. We read the words in the image.</span></div>
   </div>
