@@ -78,8 +78,10 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (!devMode) throw new UserError('That only works when Margo runs on your own computer.');
       const DEV = { name: 'Dev Tester', email: 'dev@margo.local' };
       const existing = accounts.list().find((a) => a.email === DEV.email);
-      if (existing) { setLogin(accounts.public(existing)); return { account: session.account, fresh: false }; }
+      const keyed = accounts.list().map((x) => accounts.storeFor(x.id).get('settings')).find((x) => x.claudeKey);
+      if (existing) { setLogin(accounts.public(existing)); if (keyed && !store().get('settings').claudeKey) store().update('settings', (x) => { x.claudeKey = keyed.claudeKey; }); return { account: session.account, fresh: false }; }
       setLogin(accounts.create({ ...DEV, password: crypto.randomBytes(18).toString('base64url') }));
+      if (keyed) store().update('settings', (x) => { x.claudeKey = keyed.claudeKey; });
       store().update('profile', (p) => {
         p.contact = { name: DEV.name, email: DEV.email, location: 'San Francisco, CA', phone: '555-0100' };
         p.summary = 'Web producer who runs CMS publishing, QA and launches, and builds the systems around the work.';
@@ -103,7 +105,10 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (!accounts.list().some((x) => x.email === W.email)) accounts.create({ ...W, password: crypto.randomBytes(18).toString('base64url') });
       const acct = accounts.public(accounts.list().find((x) => x.email === W.email));
       fs.rmSync(path.join(base, 'users', acct.id), { recursive: true, force: true });
+      // Borrow the Claude key saved in another account on this computer, so the preview can write.
+      const keyed = accounts.list().map((x) => accounts.storeFor(x.id).get('settings')).find((x) => x.claudeKey);
       setLogin(acct);
+      if (keyed) store().update('settings', (x) => { x.claudeKey = keyed.claudeKey; });
       store().update('profile', (p) => { p.contact = { name: W.name, email: W.email }; });
       store().set('setup', { step: 2, done: [1] });
       return true;
