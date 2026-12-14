@@ -146,4 +146,7 @@ export function micButton(field) {
   return b;
 }
 
+// The voice dials, shared by setup and Profile. Left word = 0, right word = 4.
+export const VOICE_DIALS = [['formal', 'Formal', 'Relaxed'], ['warmth', 'Reserved', 'Warm'], ['humor', 'Serious', 'Playful'], ['detail', 'Short', 'Detailed'], ['confidence', 'Modest', 'Confident'], ['color', 'Plain', 'Colorful']];
+
 export function working(text) { return `<div class="working"><span class="spin"></span>${esc(text)}</div>`; }

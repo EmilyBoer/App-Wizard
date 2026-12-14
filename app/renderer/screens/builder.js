@@ -1,6 +1,6 @@
 // Setup, TurboTax-style: one question per screen on first sign-in.
 // The answers build "Your setup", where every choice can be changed later.
-import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, posted, sparkle, working, canSpeak, dictateHint, micButton } from '../lib.js';
+import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, posted, sparkle, working, canSpeak, dictateHint, micButton, VOICE_DIALS } from '../lib.js';
 import { embed as embedPage } from './setup.js';
 import { sourceList, fontsPanel, compareView } from './own.js';
 
@@ -118,7 +118,7 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
     mount(el) { el.querySelectorAll('[data-d]').forEach((c) => (c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'))); const d = el.querySelector('#deal'); d.onkeydown = (e) => { if (e.key === 'Enter' && d.value.trim()) { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.dataset.d = d.value.trim(); c.textContent = d.value.trim(); c.setAttribute('aria-pressed', 'true'); c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); d.previousElementSibling.append(c); d.value = ''; } }; },
     next: (el) => call('want.save', { dealBreakers: [...el.querySelectorAll('[data-d][aria-pressed=true]')].map((c) => c.dataset.d) }) },
 
-  { id: 'writing', ask: 'Let’s build your writing voice.', help: 'We want everything we write to sound like you on a good day. Share a few things you wrote in your own words: a long email to a friend, a LinkedIn post, a note to a coworker. Casual is good. That’s where your voice lives. We only use it to learn how you write.', skip: 'Skip, learn from my resumes',
+  { id: 'writing', ask: 'Let’s build your writing voice.', help: 'We want everything we write to sound like you on a good day. Share a few things you wrote in your own words: a long email to a friend, a LinkedIn post, a note to a coworker. Casual is good. That’s where your voice lives. We only use it to learn how you write.',
     body: (st) => {
       const mine = st.voice.samples.filter((x) => x.kind !== 'letter');
       const open = Math.max(mine.length ? 0 : 1, 0) + writingExtra;
@@ -130,8 +130,8 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr w-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word, text or a screenshot</span></div>
 <p class="small w-status" role="status" aria-live="polite"></p></div>`).join('')}
-<div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button></div>
-<p class="tiny muted">No samples? We’ll learn from how your resumes are written. You can add more any time in Profile.</p>`;
+<div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : `<button class="btn" data-act="nosamples" aria-expanded="${writingDials}">I don’t have writing samples</button>`}</div>
+${!mine.length && writingDials ? `<div class="card tight stack" id="wdials"><h3>Then let’s set your voice by hand</h3><p class="small muted">Slide each one to where you naturally land. You can fine-tune it any time in Profile.</p>${VOICE_DIALS.map(([k, l, r]) => `<div class="dial"><span class="l">${l}</span><input type="range" min="0" max="4" step="1" value="${st.voice.dials?.[k] ?? 2}" data-dial="${k}" aria-label="${l} to ${r}"><span>${r}</span></div>`).join('')}</div>` : ''}`;
     },
     mount(el, st, ui) {
       const save = async (card) => {
@@ -145,13 +145,21 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
         card.querySelector('.w-text').addEventListener('change', async () => { if (await save(card)) ui.repaint(); });
         card.querySelector('.w-file').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { card.querySelector('.w-status').textContent = 'Reading it…'; await call('voice.addFile', { file }); writingExtra = Math.max(writingExtra - 1, 0); ui.repaint(); } catch (ex) { card.querySelector('.w-status').textContent = ''; toast(ex.message, true); } };
       });
+      el.querySelectorAll('[data-dial]').forEach((r) => (r.onchange = () => call('voice.save', { dials: { [r.dataset.dial]: Number(r.value) } })));
       el.__saveWriting = async () => { for (const card of el.querySelectorAll('[data-wslot]')) await save(card); };
       on(el, {
         morew: () => { writingExtra += 1; ui.repaint(); },
+        nosamples: () => { writingDials = !writingDials; ui.repaint(); },
         rmw: async (b) => { await call('voice.removeSample', { id: b.dataset.id }); ui.repaint(); },
       });
     },
-    async next(el) { await el.__saveWriting?.(); writingExtra = 0; } },
+    async next(el, st) {
+      await el.__saveWriting?.();
+      const has = st.voice.samples.some((x) => x.kind !== 'letter') || [...el.querySelectorAll('.w-text')].some((t) => t.value.trim());
+      if (!has && !writingDials) { toast('Add something you wrote, or press “I don’t have writing samples” to set your voice by hand.', true); return false; }
+      if (!has) await call('voice.save', { dials: Object.fromEntries([...el.querySelectorAll('[data-dial]')].map((r) => [r.dataset.dial, Number(r.value)])) });
+      writingExtra = 0;
+    } },
 
   { id: 'letters', ask: 'Got a cover letter you’re proud of?', help: 'Drop in one or two you’ve sent. We’ll learn how you open, how you tell a story and how you sign off, so the letters we write sound like yours.', skip: 'I don’t have one',
     body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); const when = st.letterWhen || 'always'; return `<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
@@ -451,6 +459,8 @@ ${section('How Margo works for you', [
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
 let fitExtra = 0;
 let writingExtra = 0;
+let writingDials = false;
+
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
 const blockedName = (u) => (u.match(/linkedin|indeed|glassdoor|ziprecruiter/i)?.[0] || '').toLowerCase().replace('linkedin', 'LinkedIn').replace('indeed', 'Indeed').replace('glassdoor', 'Glassdoor').replace('ziprecruiter', 'ZipRecruiter');
 // One job: paste the link, paste the description, or upload a file. Any one is enough.

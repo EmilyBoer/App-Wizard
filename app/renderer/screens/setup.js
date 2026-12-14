@@ -1,4 +1,4 @@
-import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, working, posted, sparkle } from '../lib.js';
+import { call, esc, tag, chip, radio, act, toast, on, readFiles, dropZone, modal, working, posted, sparkle, VOICE_DIALS } from '../lib.js';
 import { renderDesigner } from './designer.js';
 
 const STEPS = ['Your account', 'Your materials', 'Your experience', 'Your voice', 'Resume design', 'What you want', 'Job sites', 'Standard answers', 'Rate 10 real jobs', 'All set'];
@@ -202,12 +202,12 @@ async function voice(ctx) {
   const paint = async () => {
     const v = await call('voice.get');
     const d = v.dials;
-    const dial = (k, l, r) => `<div class="dial"><span class="l">${l}</span><input type="range" min="0" max="4" step="1" value="${d[k]}" data-dial="${k}" aria-label="${l} to ${r}"><span>${r}</span></div>`;
+    const dial = (k, l, r) => `<div class="dial"><span class="l">${l}</span><input type="range" min="0" max="4" step="1" value="${d[k] ?? 2}" data-dial="${k}" aria-label="${l} to ${r}"><span>${r}</span></div>`;
     el.innerHTML = `${ctx.head('Let’s make it sound like you.', 'Cover letters and answers should read like you wrote them on a good day.')}
 <section class="card"><h2>Show us how you write</h2><p class="muted">Two or three things you wrote yourself. Cover letters, emails, posts, anything.</p>
 ${v.samples.map((s) => `<div class="row">${tag('Added', 'good')}<span class="grow">${esc(s.name)} <span class="small muted">· ${esc(s.text.slice(0, 80))}…</span></span><button class="btn small" data-act="delsample" data-id="${s.id}">Remove</button></div>`).join('')}
 <div class="row"><button class="btn secondary" data-act="paste">Paste writing</button><label class="btn">Add a file<input type="file" class="sr" id="wfile" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label></div></section>
-<section class="card"><h2>Quick dials</h2>${dial('formal', 'Formal', 'Relaxed')}${dial('detail', 'Short', 'Detailed')}${dial('confidence', 'Modest', 'Confident')}${dial('color', 'Plain', 'Colorful')}</section>
+<section class="card"><h2>Quick dials</h2>${VOICE_DIALS.map(([k, l, r]) => dial(k, l, r)).join('')}</section>
 <section class="card"><h3>Words or phrases to leave out</h3><p class="small muted" style="margin-top:-8px">We’ll never use these in your letters or answers.</p><div class="leave-out">${v.never.map((w) => `<span class="word">${esc(w)}<button type="button" data-act="delword" data-w="${esc(w)}" aria-label="Remove ${esc(w)}">×</button></span>`).join('')}<input type="text" id="word" placeholder="Add a word or phrase" style="width:220px;font-size:14px;padding:5px 10px"></div></section>
 <section class="card featured"><h2>Does this sound like you?</h2>
 ${v.sampleLine ? `<p class="muted">A line we wrote from your experience, in your voice.</p><blockquote style="margin:0;padding:16px 20px;border-left:4px solid var(--spark);background:var(--panel);border-radius:8px;font-size:18px;line-height:28px">${esc(v.sampleLine)}</blockquote>

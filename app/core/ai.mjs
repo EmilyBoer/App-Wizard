@@ -87,7 +87,7 @@ export function slimProfile(p) {
 export async function voiceGuide(claude, { samples, dials, never, profile, edits = [] }) {
   const system = `You describe how a person writes so cover letters and answers sound like them on a good day.
 ${TRUTH}
-Dials are 0 to 4: formal(0)↔relaxed(4), short(0)↔detailed(4), modest(0)↔confident(4), plain(0)↔colorful(4).
+Dials are 0 to 4: formal(0)↔relaxed(4), reserved(0)↔warm(4), serious(0)↔playful(4), short(0)↔detailed(4), modest(0)↔confident(4), plain(0)↔colorful(4). A missing dial means the middle. With no writing samples, the dials are all you have: follow them closely and keep it natural. Playful never means jokes in a cover letter; at most a light, human touch.
 Also write ONE sample sentence, first person, about a real result from their profile, in their voice.
 Shape: {"guide": ["6 to 10 short rules about their voice"], "sampleLine": string, "sampleFrom": "bullet id used"}`;
   const content = `Dials: ${JSON.stringify(dials)}

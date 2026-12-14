@@ -10,7 +10,7 @@ export const COLLECTIONS = ['profile', 'want', 'voice', 'design', 'sites', 'answ
 const DEFAULTS = {
   profile: { contact: {}, roles: [], education: [], skills: [], conflicts: [], underselling: [], certifications: [] },
   want: { examples: [], titles: [], suggestedTitles: [], work: [], places: {}, ambiguous: [], payFloor: null, where: [], level: [], jobType: [], dealBreakers: [], summary: null, keywords: [] },
-  voice: { samples: [], dials: { formal: 2, detail: 2, confidence: 2, color: 2 }, never: ['passionate', 'synergy', 'rockstar', 'results-driven'], approvedLines: [], notes: [] },
+  voice: { samples: [], dials: { formal: 2, warmth: 2, humor: 1, detail: 2, confidence: 2, color: 2 }, never: ['passionate', 'synergy', 'rockstar', 'results-driven'], approvedLines: [], notes: [] },
   design: { template: 'classic', customFonts: [], paper: 'letter', length: 'one', yearsBack: 15, canva: null },
   sites: { list: [] },
   answers: { list: [] },
