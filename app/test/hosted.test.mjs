@@ -6,7 +6,7 @@ import path from 'node:path';
 import { startHosted, isPrivateAddress, safeFetch } from '../server/hosted.mjs';
 import { fakeClaude, fakeFetch, tmpDir } from './helpers.mjs';
 
-const start = (base) => startHosted({ base, port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false });
+const start = (base) => startHosted({ base, port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false, signup: 'open' });
 
 // A tiny browser: keeps its own cookie, like a separate person's laptop.
 function browser(port) {
@@ -110,4 +110,27 @@ test('outbound fetches can’t reach private networks', async () => {
   await assert.rejects(f('file:///etc/passwd'), /Only web addresses/);
   await assert.rejects(f('https://jobs.example.com/redirect'), /can’t open/, 'a redirect into the private network is caught');
   assert.equal(calls.filter((c) => c.includes('169.254')).length, 0);
+});
+
+test('hosted: invite-only sign-up, waitlist, feedback and the owner page', async () => {
+  const { createApi } = await import('../core/api.mjs');
+  const { tmpDir: tmp, fakeClaude: fc, fakeFetch: ff } = await import('./helpers.mjs');
+  const base = tmp();
+  const owner = createApi({ base, fetchImpl: ff(), claudeFactory: fc(), hosted: true, persistSession: false, admins: ['emily@example.com'], appUrl: 'https://margo.test/app/' });
+  // The owner (MARGO_ADMINS) can make her account without an invite.
+  await owner.call('auth.create', { name: 'Emily', email: 'emily@example.com', password: 'longenough' });
+  const inv = await owner.call('admin.invite', { email: '' });
+  assert.match(inv.link, /#\/signup\?invite=/);
+  const guest = createApi({ base, fetchImpl: ff(), claudeFactory: fc(), hosted: true, persistSession: false });
+  await assert.rejects(guest.call('auth.create', { name: 'Stranger', email: 'stranger@example.com', password: 'longenough' }), /invite-only/);
+  await guest.call('auth.waitlist', { email: 'stranger@example.com' });
+  await guest.call('auth.create', { name: 'Tester', email: 'tester@example.com', password: 'longenough', invite: inv.token });
+  await assert.rejects(guest.call('admin.overview'), /owner/);
+  await guest.call('feedback.send', { page: 'Journey', section: 'New matches', text: 'The button did nothing.' });
+  const o = await owner.call('admin.overview');
+  assert.equal(o.users.length, 2);
+  assert.equal(o.users.find((u) => u.email === 'tester@example.com').plan, 'invited');
+  assert.equal(o.waitlist[0].email, 'stranger@example.com');
+  assert.equal(o.feedback[0].page, 'Journey');
+  assert.equal(o.invites.find((i) => i.token === inv.token).usedBy != null, true);
 });

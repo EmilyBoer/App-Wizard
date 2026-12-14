@@ -175,7 +175,7 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
     if (t.id === 'dz-summary') {
       summary = t.value.trim();
       await call('profile.setSummary', { text: summary });
-      const note = panel.querySelector('#dz-sumnote'); if (note) note.textContent = 'Saved. It shows on every resume.';
+      const note = panel.querySelector('#dz-sumnote'); if (note) note.textContent = 'Saved. It’s the starting point for every resume.';
       return paintPreview();
     }
     if (t.dataset.side) return save({ sidebar: t.checked ? [...new Set([...d.sidebar, t.dataset.side])] : d.sidebar.filter((x) => x !== t.dataset.side) });

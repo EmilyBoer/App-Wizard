@@ -39,7 +39,7 @@ export const STANDARD_QUESTIONS = [
 // persistSession: the desktop app remembers who's logged in between launches (session.json).
 // The hosted server turns it off and keeps one createApi per visitor instead (server/hosted.mjs).
 // devMode: Emily's shortcuts for testing on her own computer (the Developer skip). Never on in hosted mode.
-export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude, now = () => new Date(), onEvent = () => {}, persistSession = true, devMode = false, hosted = false, appUrl = '', linkedin = false, mailer = makeMailer({ fetchImpl }) }) {
+export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude, now = () => new Date(), onEvent = () => {}, persistSession = true, devMode = false, hosted = false, appUrl = '', linkedin = false, mailer = makeMailer({ fetchImpl }), signup = hosted ? 'invite' : 'open', admins = [] }) {
   const accounts = new Accounts(base);
   let session = null; // { account, store }
   const sessionFile = path.join(base, 'session.json');
@@ -62,7 +62,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
 
   const methods = {
     // ----- account -----
-    'auth.status': () => ({ loggedIn: Boolean(session), account: session?.account || null, hasAccounts: !hosted && accounts.list().length > 0, dev: devMode, hosted, linkedin, mailReady: mailer.ready }),
+    'auth.status': () => ({ loggedIn: Boolean(session), account: session?.account || null, hasAccounts: !hosted && accounts.list().length > 0, dev: devMode, hosted, linkedin, mailReady: mailer.ready, signup, admin: Boolean(session && isAdmin(session.account.email)) }),
     'auth.requestReset': async ({ email }) => {
       const r = accounts.requestReset(email);
       let devLink = null;
@@ -119,8 +119,45 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       store().update('setup', (x) => { x.done = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; x.step = 10; });
       return true;
     },
-    'auth.create': async (a) => { const acct = setLogin(accounts.create(a)); const v = await sendVerify(acct).catch(() => ({})); store().update('profile', (p) => { p.contact = { ...p.contact, name: acct.name, email: acct.email }; }); store().update('setup', (s) => { s.done = [...new Set([...s.done, 1])]; s.step = 2; }); return { ...acct, devLink: v.devLink || null }; },
+    'auth.create': async (a) => { const inv = isAdmin(a.email) ? null : accounts.checkInvite(a.email, a.invite, signup); const acct = setLogin(accounts.create(a)); accounts.useInvite(inv, acct.id); if (inv) accounts.setPlan(acct.id, 'invited'); const v = await sendVerify(acct).catch(() => ({})); store().update('profile', (p) => { p.contact = { ...p.contact, name: acct.name, email: acct.email }; }); store().update('setup', (s) => { s.done = [...new Set([...s.done, 1])]; s.step = 2; }); return { ...acct, devLink: v.devLink || null }; },
     'auth.login': (a) => setLogin(accounts.login(a)),
+    // ----- invites, waitlist, beta feedback, and the owner's view -----
+    'auth.inviteInfo': ({ token }) => { const i = accounts.shared('invites').find((x) => x.token === token && !x.usedBy); return i ? { valid: true, email: i.email || '' } : { valid: false }; },
+    'auth.waitlist': ({ email, name, note }) => {
+      email = String(email || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError('Add a real email address.');
+      const list = accounts.shared('waitlist');
+      if (!list.some((x) => x.email === email)) { list.push({ email, name: String(name || '').slice(0, 80), note: String(note || '').slice(0, 300), at: now().toISOString() }); accounts.saveShared('waitlist', list); }
+      return true;
+    },
+    'feedback.send': ({ page, section, text, kind = 'problem' }) => {
+      text = String(text || '').trim();
+      if (text.length < 3) throw new UserError('Tell us what happened first.');
+      const list = accounts.shared('feedback');
+      list.unshift({ id: id('f_'), at: now().toISOString(), accountId: session?.account.id || null, email: session?.account.email || '', name: session?.account.name || '', page: String(page || '').slice(0, 120), section: String(section || '').slice(0, 120), kind: ['problem', 'idea', 'love'].includes(kind) ? kind : 'problem', text: text.slice(0, 4000), status: 'new' });
+      accounts.saveShared('feedback', list.slice(0, 5000));
+      return true;
+    },
+    'admin.overview': () => {
+      requireAdmin();
+      const users = accounts.list().map((a) => {
+        const st = accounts.storeFor(a.id);
+        const tr = st.get('tracker').list, setup = st.get('setup');
+        return { id: a.id, name: a.name, email: a.email, created: a.created, lastActive: a.lastActive || null, verified: Boolean(a.verified), linkedin: Boolean(a.linkedinSub), plan: a.plan || (isAdmin(a.email) ? 'owner' : 'none'),
+          setupDone: (setup.done || []).includes(10), setupStep: setup.step || 1, applied: tr.filter((t) => ['applied', 'interviewing', 'offer', 'negotiating'].includes(t.status)).length, interviews: tr.filter((t) => ['interviewing', 'offer', 'negotiating'].includes(t.status)).length, docs: (st.get('documents').list || []).length };
+      });
+      return { users, invites: accounts.shared('invites'), waitlist: accounts.shared('waitlist'), feedback: accounts.shared('feedback'), signup };
+    },
+    'admin.invite': ({ email }) => {
+      requireAdmin();
+      email = String(email || '').trim().toLowerCase();
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new UserError('That email doesn’t look right.');
+      const list = accounts.shared('invites');
+      const inv = { token: crypto.randomBytes(12).toString('base64url'), email, created: now().toISOString(), by: session.account.email };
+      list.unshift(inv); accounts.saveShared('invites', list);
+      return { ...inv, link: `${appUrl}#/signup?invite=${inv.token}` };
+    },
+    'admin.feedbackStatus': ({ id: fid, status }) => { requireAdmin(); const list = accounts.shared('feedback'); const f = list.find((x) => x.id === fid); if (f) { f.status = status === 'done' ? 'done' : 'new'; accounts.saveShared('feedback', list); } return true; },
     'auth.logout': () => { session = null; if (persistSession) try { fs.unlinkSync(sessionFile); } catch {} return true; },
 
     // ----- overview -----
@@ -1059,6 +1096,9 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     return letterHtml(d.data, store().get('profile').contact, design, job, { date: new Date(d.created) });
   };
 
+  const isAdmin = (email) => (!hosted && devMode) || admins.map((x) => x.toLowerCase()).includes(String(email || '').toLowerCase());
+  function requireAdmin() { if (!session || !isAdmin(session.account.email)) throw new UserError('Only Margo’s owner can see that.'); }
+
   async function sendVerify(acct) {
     const token = accounts.newVerifyToken(acct.id);
     if (!token) return { ok: true, already: true };
@@ -1072,12 +1112,19 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     if (session && accounts.epoch(session.account.id) !== session.epoch) session = null;
     const fn = methods[method];
     if (!fn) throw new UserError(`Unknown action: ${method}`);
+    if (session) try { accounts.touch(session.account.id); } catch { /* activity is best effort */ }
     return fn(args || {});
   }
   // restore: sign a visitor back in by account id (the hosted server uses it after a restart).
   const restore = (accountId, epoch) => { const a = accounts.list().find((x) => x.id === accountId); if (!a || (epoch !== undefined && (a.epoch || 0) !== epoch)) return false; setLogin(accounts.public(a)); return true; };
   // Sign in with LinkedIn, after the server has checked LinkedIn's answer (server/linkedin.mjs).
-  const signInLinkedIn = (profile) => { const { account, created } = accounts.linkedIn(profile); setLogin(account); if (created) { store().update('profile', (p) => { p.contact = { ...p.contact, name: account.name, email: account.email }; }); store().update('setup', (x) => { x.done = [...new Set([...x.done, 1])]; x.step = 2; }); } return { account, created }; };
+  const signInLinkedIn = (profile) => {
+    // A brand-new account through LinkedIn still needs an invite for its email when sign-up is invite-only.
+    const email = String(profile.email || '').trim().toLowerCase();
+    const known = accounts.list().some((x) => x.linkedinSub === profile.sub || (profile.emailVerified && x.email === email && x.verified));
+    const inv = known || isAdmin(email) ? null : accounts.checkInvite(email, null, signup);
+    const { account, created } = accounts.linkedIn(profile);
+    if (created && inv) { accounts.useInvite(inv, account.id); accounts.setPlan(account.id, 'invited'); } setLogin(account); if (created) { store().update('profile', (p) => { p.contact = { ...p.contact, name: account.name, email: account.email }; }); store().update('setup', (x) => { x.done = [...new Set([...x.done, 1])]; x.step = 2; }); } return { account, created }; };
   return { call, methods, get session() { return session; }, store, restore, signInLinkedIn };
 }
 

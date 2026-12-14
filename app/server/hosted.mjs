@@ -19,6 +19,8 @@
 //  MARGO_SECURE_COOKIES  "0" to allow plain http cookies (local testing only)
 //  MARGO_PUBLIC_URL  the site's own address, e.g. https://margo.onrender.com (used in emailed links
 //                    and the LinkedIn redirect; never taken from the request, so links can't be spoofed)
+//  MARGO_ADMINS     comma-separated emails that see the owner's page (#/admin)
+//  MARGO_SIGNUP     'invite' (default: only invited emails or invite links) or 'open'
 //  LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET  turn on "Continue with LinkedIn" (server/linkedin.mjs)
 //  RESEND_API_KEY, MARGO_MAIL_FROM  send reset and confirmation emails (core/mail.mjs)
 //
@@ -45,9 +47,9 @@ const IDLE_MS = 2 * 60 * 60 * 1000; // drop an idle visitor's in-memory state af
 const REFUSED = new Set(['docs.pdfSaved', 'ext.token', 'ext.fill', 'ext.answer', 'ext.submitted', 'dev.skip', 'dev.finishSetup', 'dev.wizard']);
 // Sign-ins get a fresh session id. Limited ones are slowed down after 10 tries in 15 minutes.
 const AUTH = new Set(['auth.login', 'auth.create', 'auth.reset']);
-const LIMITED = new Set([...AUTH, 'auth.requestReset', 'auth.verify']);
+const LIMITED = new Set(['auth.waitlist', 'feedback.send', ...AUTH, 'auth.requestReset', 'auth.verify']);
 
-export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = fetch, claudeFactory, now, secureCookies = true, guardFetch = true, publicUrl, linkedin = linkedInConfig(), mailer, linkedInFetch } = {}) {
+export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = fetch, claudeFactory, now, secureCookies = true, guardFetch = true, publicUrl, linkedin = linkedInConfig(), mailer, linkedInFetch, signup = process.env.MARGO_SIGNUP === 'open' ? 'open' : 'invite', admins = String(process.env.MARGO_ADMINS || '').split(',').map((x) => x.trim()).filter(Boolean) } = {}) {
   fs.mkdirSync(base, { recursive: true });
   const safe = guardFetch ? safeFetch(fetchImpl) : fetchImpl;
   const sessionsFile = path.join(base, 'hosted-sessions.json');
@@ -64,7 +66,7 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
     let v = live.get(sid);
     if (!v) {
       const listeners = new Set();
-      const api = createApi({ base, fetchImpl: safe, ...(claudeFactory ? { claudeFactory } : {}), ...(now ? { now } : {}), persistSession: false, hosted: true, appUrl: `${origin()}/app/`, linkedin: Boolean(linkedin), mailer: mail, onEvent: (e) => { for (const l of listeners) l.write(`data: ${JSON.stringify(e)}\n\n`); } });
+      const api = createApi({ base, fetchImpl: safe, ...(claudeFactory ? { claudeFactory } : {}), ...(now ? { now } : {}), persistSession: false, hosted: true, signup, admins, appUrl: `${origin()}/app/`, linkedin: Boolean(linkedin), mailer: mail, onEvent: (e) => { for (const l of listeners) l.write(`data: ${JSON.stringify(e)}\n\n`); } });
       const saved = readSessions()[hash(sid)];
       if (saved && Date.now() - saved.seen < SESSION_DAYS * 864e5) api.restore(saved.accountId, saved.epoch || 0);
       v = { api, listeners, seen: Date.now() };

@@ -1,4 +1,5 @@
-import { call, aw, esc, sparkle, toast, on } from './lib.js';
+import { call, aw, esc, sparkle, toast, on, modal, chip, canSpeak, micButton, dictateHint } from './lib.js';
+import * as admin from './screens/admin.js';
 import * as login from './screens/login.js';
 import * as account from './screens/account.js';
 import * as setup from './screens/setup.js';
@@ -15,7 +16,7 @@ import * as extensionPage from './screens/extension.js';
 
 const root = document.getElementById('app');
 const NAV = [['Profile', '#/profile'], ['Journey', '#/journey'], ['Interviews', '#/interviews'], ['Documents', '#/documents'], ['Extension', '#/extension'], ['Account', '#/account'], ['Help', '#/help']];
-const ROUTES = { login, account, setup, build: builder, extension: extensionPage, journey: dashboard, dashboard, tracker: dashboard, job, interviews, interview: interviews, documents, doc: documents, profile, help };
+const ROUTES = { admin, login, account, setup, build: builder, extension: extensionPage, journey: dashboard, dashboard, tracker: dashboard, job, interviews, interview: interviews, documents, doc: documents, profile, help };
 
 export const app = {
   overview: null,
@@ -41,15 +42,40 @@ function shell() {
   <a class="brand" href="#/journey" aria-label="Margo, home">${sparkle(18)}margo</a>
   <nav class="nav" aria-label="Main"></nav>
   <button class="btn small theme-btn" data-act="theme" aria-label="Switch to dark mode">Dark mode</button>
-  <button class="ask" data-act="chat">${sparkle(12)}Ask Margo</button>
+  <button class="ask" data-act="feedback">${sparkle(12)}Feedback</button>
   <button class="btn small logout" data-act="me">Log out</button>
 </div></header>
 <main id="screen"></main>`;
   on(root.querySelector('.top'), {
     chat: () => app.openChat(currentJobId()),
+    feedback: () => openFeedback(),
     theme: () => app.setTheme(app.theme() === 'dark' ? 'light' : 'dark'),
     me: () => { if (confirm('Log out of Margo?')) call('auth.logout').then(() => app.go('#/login')); },
   });
+}
+
+// Beta feedback: say or type what happened; the page and the part of it come along automatically.
+function openFeedback() {
+  const screen = document.querySelector('#screen');
+  const here = (location.hash.split('/')[1] || 'journey').split('?')[0];
+  const pageName = (NAV.find(([, h]) => h.slice(2) === here) || [])[0] || ({ build: 'Setup', job: 'A job', doc: 'A document', interview: 'An interview', admin: 'Owner page' })[here] || here;
+  const heads = [...new Set([...screen.querySelectorAll('h1, h2, h3')].map((h) => h.textContent.trim()).filter((t) => t && t.length < 80))].slice(0, 30);
+  modal(`<h2>Tell us what’s up</h2><p class="muted small">You’re on <b>${esc(pageName)}</b>. Pick the part of the page, then tell us what happened. Talking is fine.</p>
+<div class="row" role="group" aria-label="What kind">${[['problem', 'Something’s wrong'], ['idea', 'An idea'], ['love', 'Something I love']].map(([k, l], i) => chip(l, i === 0, `data-kind="${k}"`)).join('')}</div>
+<label class="field">Which part of the page?<select id="fb-sec">${heads.map((h) => `<option>${esc(h)}</option>`).join('')}<option>Somewhere else on this page</option></select></label>
+<label class="field">What happened?<textarea id="fb-text" style="min-height:120px" placeholder="What you did, what you expected, and what happened instead."></textarea></label>
+<div class="row" id="fb-speak"></div>
+<div class="row"><button class="btn primary" id="fb-send">Send it</button><button class="btn" data-close>Cancel</button></div>`, { onMount: (m, close) => {
+    const sp = m.querySelector('#fb-speak');
+    if (canSpeak()) sp.append(micButton(m.querySelector('#fb-text'))); else sp.innerHTML = `<span class="tiny muted">Rather talk? ${esc(dictateHint().replace(/^p/, 'P'))}.</span>`;
+    m.querySelectorAll('[data-kind]').forEach((c) => (c.onclick = () => m.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === c)))));
+    m.querySelector('#fb-send').onclick = async () => {
+      try {
+        await call('feedback.send', { page: pageName, section: m.querySelector('#fb-sec').value, kind: m.querySelector('[data-kind][aria-pressed="true"]')?.dataset.kind, text: m.querySelector('#fb-text').value });
+        close(); toast('Thank you. We read every one.');
+      } catch (e) { toast(e.message, true); }
+    };
+  } });
 }
 
 function currentJobId() { const m = location.hash.match(/^#\/job\/([^/]+)/); return m ? decodeURIComponent(m[1]) : null; }
@@ -62,7 +88,7 @@ function paintNav() {
   const map = { job: 'journey', dashboard: 'journey', tracker: 'journey', interview: 'interviews', doc: 'documents', setup: 'profile' };
   const active = map[here] || here;
   const badge = { Journey: o.newJobs };
-  nav.innerHTML = NAV.map(([n, h]) => {
+  nav.innerHTML = (app.isAdmin ? [...NAV, ['Owner', '#/admin']] : NAV).map(([n, h]) => {
     const isOn = h.slice(2) === active;
     return `<a href="${h}" class="${isOn ? 'on' : ''}" ${isOn ? 'aria-current="page"' : ''}>${n}${badge[n] ? `<span class="count">${badge[n]}</span>` : ''}${n === 'Extension' ? ' <span class="soon">soon</span>' : ''}${n === 'Claude' && !o.hasKey ? ' <span class="count">!</span>' : ''}</a>`;
   }).join('');
@@ -70,7 +96,8 @@ function paintNav() {
 }
 
 async function route() {
-  const [, name = '', ...params] = location.hash.split('/');
+  const [, rawName = '', ...params] = location.hash.split('/');
+  const name = rawName.split('?')[0];
   // Links from emails: confirm an address (works signed in or out), or choose a new password.
   if (name === 'verify' && params[0]) {
     const ok = await call('auth.verify', { token: params[0] }).then(() => true, (e) => { toast(e.message); return false; });
@@ -85,6 +112,7 @@ async function route() {
     return route();
   }
   const status = await call('auth.status').catch(() => ({ loggedIn: false }));
+  app.isAdmin = Boolean(status.admin);
   // Get started on the sales page always opens a new account, even when someone is signed in.
   if (!status.loggedIn || name === 'reset' || name === 'signup') {
     if (name === 'reset' && status.loggedIn) await call('auth.logout');

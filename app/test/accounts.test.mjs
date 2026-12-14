@@ -121,7 +121,7 @@ test('developer skip works only in developer mode and lands with setup done', as
 });
 
 test('hosted: the sales page is the front door, Margo is at /app/, and developer skip is refused', async () => {
-  const s = await startHosted({ base: tmpDir(), port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false, mailer: inbox(), linkedin: null });
+  const s = await startHosted({ base: tmpDir(), port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false, signup: 'open', mailer: inbox(), linkedin: null });
   try {
     const home = await (await fetch(`http://127.0.0.1:${s.port}/`)).text();
     assert.match(home, /on autopilot/); assert.match(home, /Expert fit matching/); assert.match(home, /\/app\/#\/signup/);
@@ -148,7 +148,7 @@ test('hosted: LinkedIn sign-in checks state, signs in with a fresh cookie, and k
     if (String(url).includes('userinfo')) return new Response(JSON.stringify({ sub: 'li-9', email: 'kim@example.com', email_verified: true, name: 'Kim Lee' }), { status: 200 });
     return new Response('no', { status: 404 });
   };
-  const s = await startHosted({ base: tmpDir(), port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false, mailer: inbox(), linkedin: { clientId: 'cid', clientSecret: 'shh-secret' }, linkedInFetch: liFetch, publicUrl: 'https://margo.test' });
+  const s = await startHosted({ base: tmpDir(), port: 0, host: '127.0.0.1', fetchImpl: fakeFetch(), claudeFactory: fakeClaude(), secureCookies: false, guardFetch: false, signup: 'open', mailer: inbox(), linkedin: { clientId: 'cid', clientSecret: 'shh-secret' }, linkedInFetch: liFetch, publicUrl: 'https://margo.test' });
   try {
     const u = `http://127.0.0.1:${s.port}`;
     const start = await fetch(`${u}/auth/linkedin/start`, { redirect: 'manual' });

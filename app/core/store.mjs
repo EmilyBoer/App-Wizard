@@ -66,6 +66,24 @@ export class Accounts {
     this.file = path.join(base, 'accounts.json');
   }
   list() { try { return JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { return []; } }
+  // Shared lists for the owner: invites, the waitlist and beta feedback (never inside anyone's own folder).
+  shared(name) { try { return JSON.parse(fs.readFileSync(path.join(this.base, `${name}.json`), 'utf8')); } catch { return []; } }
+  saveShared(name, list) { const f = path.join(this.base, `${name}.json`); fs.writeFileSync(f + '.tmp', JSON.stringify(list, null, 2)); fs.renameSync(f + '.tmp', f); }
+  /** Who may make an account. gate: 'open' (anyone) or 'invite' (an unused invite for this email, or its link). */
+  checkInvite(email, token, gate) {
+    if (gate === 'open') return null;
+    email = String(email || '').trim().toLowerCase();
+    const inv = this.shared('invites').find((i) => !i.usedBy && ((token && i.token === token) || (i.email && i.email === email)));
+    if (!inv) throw new Error('Margo is invite-only for now. Use the link from your invite, or join the waitlist.');
+    return inv;
+  }
+  useInvite(inv, accountId) { if (!inv) return; const list = this.shared('invites'); const x = list.find((i) => i.token === inv.token); if (x) { x.usedBy = accountId; x.usedAt = new Date().toISOString(); this.saveShared('invites', list); } }
+  touch(accountId) {
+    const list = this.list(); const a = list.find((x) => x.id === accountId); if (!a) return;
+    const now = Date.now(); if (a.lastActive && now - Date.parse(a.lastActive) < 5 * 60 * 1000) return;
+    a.lastActive = new Date(now).toISOString(); this.save(list);
+  }
+  setPlan(accountId, plan) { const list = this.list(); const a = list.find((x) => x.id === accountId); if (a) { a.plan = plan; this.save(list); } }
   save(list) { fs.writeFileSync(this.file, JSON.stringify(list, null, 2)); }
   hash(password, salt) { return crypto.scryptSync(password, salt, 32).toString('hex'); }
   create({ name, email, password }) {

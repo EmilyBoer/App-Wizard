@@ -8,19 +8,29 @@ const LINKEDIN_NOTES = {
   'linkedin-failed': 'We couldn’t finish signing you in with LinkedIn. Try again, or use your email.',
   'linkedin-off': 'LinkedIn sign-in isn’t switched on yet. Use your email for now.',
   'linkedin-email-taken': 'There’s already a Margo account with that email. Log in with your password, then you can use LinkedIn next time.',
+  'linkedin-invite': 'Margo is invite-only for now, and we don’t have an invite for that LinkedIn email. Use the link from your invite, or join the waitlist below.',
   'linkedin-no-email': 'LinkedIn didn’t share an email address, so we couldn’t make your account. Sign up with your email instead.',
 };
 
 export async function render(root, _params, app) {
   const status = await call('auth.status');
-  const [, route = '', arg = ''] = location.hash.split('/');
+  const [, rawRoute = '', arg = ''] = location.hash.split('/');
+  const route = rawRoute.split('?')[0];
+  const invite = new URLSearchParams(location.hash.split('?')[1] || '').get('invite') || '';
+  const invited = invite ? await call('auth.inviteInfo', { token: invite }).catch(() => ({ valid: false })) : null;
+  // Invite-only (the hosted site): without an invite, "Get started" opens the waitlist.
+  const gated = status.signup === 'invite' && !invited?.valid;
   let mode = route === 'reset' && arg ? 'reset' : route === 'signup' ? 'create' : route === 'login' ? 'login' : route === 'forgot' ? 'forgot' : status.hasAccounts || status.hosted ? 'login' : 'create';
   if (status.hosted && !route) mode = 'create';
-  let note = LINKEDIN_NOTES[decodeURIComponent(arg)] || '';
+  if (mode === 'create' && gated) mode = 'waitlist';
+  const inviteNote = invite && !invited?.valid ? 'That invite link has already been used or isn’t right. Log in if you made your account, or join the waitlist.' : '';
+  let note = LINKEDIN_NOTES[decodeURIComponent(arg)] || inviteNote || (invited?.valid ? 'You’re invited. Welcome to Margo.' : '');
   let devLink = '';
 
-  const title = { login: 'Welcome back', create: 'Let’s get you set up', forgot: 'Reset your password', reset: 'Choose a new password', sent: 'Check your email' };
+  const title = { waitlist: 'Margo is invite-only for now', listed: 'You’re on the list', login: 'Welcome back', create: 'Let’s get you set up', forgot: 'Reset your password', reset: 'Choose a new password', sent: 'Check your email' };
   const lede = {
+    waitlist: 'We’re letting people in a few at a time while we test. Leave your email and we’ll send you an invite.',
+    listed: 'Thanks. We’ll email you when there’s a spot.',
     login: 'Log in to pick up where you left off.',
     create: 'Takes about 25 minutes. You can stop any time; we save as you go.',
     forgot: 'Tell us your email and we’ll send a link to choose a new password.',
@@ -29,7 +39,8 @@ export async function render(root, _params, app) {
   };
 
   const fields = () => {
-    if (mode === 'sent') return '';
+    if (mode === 'sent' || mode === 'listed') return '';
+    if (mode === 'waitlist') return '<label class="field">Your name<input type="text" name="name" autocomplete="name"></label><label class="field">Email<input type="email" name="email" autocomplete="email" required></label><label class="field">What kind of job are you looking for? <span class="muted" style="font-weight:400">(optional)</span><input type="text" name="note"></label>';
     if (mode === 'forgot') return '<label class="field">Email<input type="email" name="email" autocomplete="email" required></label>';
     if (mode === 'reset') return '<label class="field">New password<input type="password" name="password" autocomplete="new-password" required minlength="8"><span class="tiny muted" style="font-weight:400">At least 8 characters.</span></label>';
     return `${mode === 'create' ? '<label class="field">Your name<input type="text" name="name" autocomplete="name" required></label>' : ''}
@@ -37,10 +48,11 @@ export async function render(root, _params, app) {
       <label class="field">Password<input type="password" name="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8">${mode === 'create' ? '<span class="tiny muted" style="font-weight:400">At least 8 characters.</span>' : ''}</label>
       ${mode === 'login' ? '<button type="button" class="btn link small" data-mode="forgot" style="align-self:flex-start">Forgot your password?</button>' : ''}`;
   };
-  const submitLabel = { login: 'Log in', create: 'Create my account', forgot: 'Send the reset link', reset: 'Save and log in' };
+  const submitLabel = { waitlist: 'Join the waitlist', login: 'Log in', create: 'Create my account', forgot: 'Send the reset link', reset: 'Save and log in' };
 
   const paint = () => {
     const withLinkedIn = status.linkedin && (mode === 'login' || mode === 'create');
+    const inviteField = invited?.valid ? `<input type="hidden" name="invite" value="${esc(invite)}">` : '';
     root.innerHTML = `
 <div class="login">
   <section class="art">
@@ -59,13 +71,14 @@ export async function render(root, _params, app) {
     ${devLink ? `<div class="note att" role="status">Email isn’t set up yet, so here’s the link we would have sent: <a href="${esc(devLink)}">open it</a>.</div>` : ''}
     ${withLinkedIn ? `<a class="btn secondary big linkedin" href="/auth/linkedin/start" style="justify-content:center">Continue with LinkedIn</a>
     <div class="or" aria-hidden="true"><span>or with your email</span></div>` : ''}
-    ${mode === 'sent' ? '' : `<form class="stack" novalidate>
-      ${fields()}
+    ${mode === 'sent' || mode === 'listed' ? '' : `<form class="stack" novalidate>
+      ${fields()}${mode === 'create' ? inviteField : ''}
       <div class="note alert hidden" role="alert"></div>
       <button class="btn primary big" type="submit">${submitLabel[mode]}</button>
     </form>`}
-    <p class="small">${mode === 'login' ? 'New here?' : mode === 'create' ? 'Already have an account?' : ''}
-      <button class="btn link" data-mode="${mode === 'login' ? 'create' : 'login'}">${mode === 'login' ? 'Create an account' : mode === 'create' ? 'Log in' : 'Back to log in'}</button></p>
+    <p class="small">${mode === 'login' ? 'New here?' : mode === 'create' || mode === 'waitlist' ? 'Already have an account?' : ''}
+      <button class="btn link" data-mode="${mode === 'login' ? (gated ? 'waitlist' : 'create') : 'login'}">${mode === 'login' ? (gated ? 'Join the waitlist' : 'Create an account') : mode === 'create' || mode === 'waitlist' ? 'Log in' : 'Back to log in'}</button></p>
+    ${mode === 'waitlist' ? '<p class="small">Got an invite by email? <button class="btn link" data-mode="create">Sign up with that email</button></p>' : ''}
     ${status.dev ? `<div class="dev-skip">
       <button type="button" class="btn link small" data-dev>Developer skip</button>
     </div>` : ''}
@@ -83,6 +96,10 @@ export async function render(root, _params, app) {
       const err = form.querySelector('.alert');
       err.classList.add('hidden');
       try {
+        if (mode === 'waitlist') {
+          await act(form.querySelector('[type=submit]'), () => call('auth.waitlist', data));
+          mode = 'listed'; return paint();
+        }
         if (mode === 'forgot') {
           const r = await act(form.querySelector('[type=submit]'), () => call('auth.requestReset', data));
           mode = 'sent'; devLink = r.devLink || ''; return paint();

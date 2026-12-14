@@ -52,7 +52,7 @@ export function linkedInRoutes({ config, publicUrl, fetchImpl = fetch }) {
         return go(created ? '#/build' : '#/journey', headers);
       } catch (err) {
         console.error('LinkedIn sign-in failed:', err.message);
-        const code = /already an account/.test(err.message) ? 'linkedin-email-taken' : /didn’t share an email/.test(err.message) ? 'linkedin-no-email' : 'linkedin-failed';
+        const code = /invite-only/.test(err.message) ? 'linkedin-invite' : /already an account/.test(err.message) ? 'linkedin-email-taken' : /didn’t share an email/.test(err.message) ? 'linkedin-no-email' : 'linkedin-failed';
         return go(`#/login/${code}`);
       }
     }
