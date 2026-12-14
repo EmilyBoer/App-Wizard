@@ -118,19 +118,40 @@ ${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('Linke
     mount(el) { el.querySelectorAll('[data-d]').forEach((c) => (c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'))); const d = el.querySelector('#deal'); d.onkeydown = (e) => { if (e.key === 'Enter' && d.value.trim()) { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.dataset.d = d.value.trim(); c.textContent = d.value.trim(); c.setAttribute('aria-pressed', 'true'); c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); d.previousElementSibling.append(c); d.value = ''; } }; },
     next: (el) => call('want.save', { dealBreakers: [...el.querySelectorAll('[data-d][aria-pressed=true]')].map((c) => c.dataset.d) }) },
 
-  { id: 'writing', ask: 'Want everything we write to sound like you?', help: 'Share something you wrote in your own words: a long email to friends, a LinkedIn post, a note to a colleague. A couple of paragraphs is plenty. We only use it to learn how you write.', skip: 'Just use my resumes',
-    body: (st) => `<div class="stack-s"><textarea id="wtext" placeholder="Paste something you wrote" style="min-height:160px"></textarea>
-<div class="row"><button class="btn secondary" data-act="addw" data-busy="Saving…">Add this</button><label class="btn">Or choose a file<input type="file" class="sr" id="wfile" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label></div></div>
-${st.voice.samples.filter((x) => x.kind !== 'letter').length ? `<div class="list">${st.voice.samples.filter((x) => x.kind !== 'letter').map((x) => `<div class="item">${tag('Your writing', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${x.words} words</div></div><button class="btn small" data-act="rmw" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-<p class="tiny muted">No samples? We’ll learn from how your resumes are written. You can add more any time in Profile.</p>`,
+  { id: 'writing', ask: 'Let’s build your writing voice.', help: 'We want everything we write to sound like you on a good day. Share a few things you wrote in your own words: a long email to a friend, a LinkedIn post, a note to a coworker. Casual is good. That’s where your voice lives. We only use it to learn how you write.', skip: 'Skip, learn from my resumes',
+    body: (st) => {
+      const mine = st.voice.samples.filter((x) => x.kind !== 'letter');
+      const open = Math.max(mine.length ? 0 : 1, 0) + writingExtra;
+      const words = (t) => String(t || '').split(/\s+/).filter(Boolean).length;
+      return `<div class="row"><b>${mine.length} added</b><span class="small muted">${mine.length >= 3 ? 'Lovely. Add more if you like.' : '3 is the sweet spot. Add as many as you like; the more we read, the more it sounds like you.'}</span></div>
+${mine.length ? `<div class="list">${mine.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Your writing', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${words(x.text) || x.words || 0} words</div></div><button class="btn small" data-act="rmw" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
+${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wslot><h3>Sample ${mine.length + i + 1}</h3>
+<label class="field">Paste something you wrote<textarea class="w-text" placeholder="An email, a post, a note. A couple of paragraphs is plenty." style="min-height:110px"></textarea></label>
+<div class="or" aria-hidden="true"><span>or</span></div>
+<div class="row"><label class="btn">Upload a file<input type="file" class="sr w-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word, text or a screenshot</span></div>
+<p class="small w-status" role="status" aria-live="polite"></p></div>`).join('')}
+<div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button></div>
+<p class="tiny muted">No samples? We’ll learn from how your resumes are written. You can add more any time in Profile.</p>`;
+    },
     mount(el, st, ui) {
-      el.querySelector('#wfile').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { await call('voice.addFile', { file }); ui.repaint(); } catch (ex) { toast(ex.message, true); } };
+      const save = async (card) => {
+        const t = card.querySelector('.w-text').value.trim();
+        if (!t || card.dataset.busy) return false;
+        card.dataset.busy = '1'; card.querySelector('.w-status').textContent = 'Saving…';
+        try { await call('voice.addSample', { text: t, name: `${t.split(/\s+/).slice(0, 6).join(' ')}…` }); writingExtra = Math.max(writingExtra - 1, 0); return true; }
+        finally { delete card.dataset.busy; }
+      };
+      el.querySelectorAll('[data-wslot]').forEach((card) => {
+        card.querySelector('.w-text').addEventListener('change', async () => { if (await save(card)) ui.repaint(); });
+        card.querySelector('.w-file').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { card.querySelector('.w-status').textContent = 'Reading it…'; await call('voice.addFile', { file }); writingExtra = Math.max(writingExtra - 1, 0); ui.repaint(); } catch (ex) { card.querySelector('.w-status').textContent = ''; toast(ex.message, true); } };
+      });
+      el.__saveWriting = async () => { for (const card of el.querySelectorAll('[data-wslot]')) await save(card); };
       on(el, {
-        addw: (b) => act(b, async () => { const t = el.querySelector('#wtext').value.trim(); if (!t) throw new Error('Paste something first.'); await call('voice.addSample', { text: t, name: `Pasted writing (${t.split(/\s+/).slice(0, 5).join(' ')}…)` }); ui.repaint(); }),
+        morew: () => { writingExtra += 1; ui.repaint(); },
         rmw: async (b) => { await call('voice.removeSample', { id: b.dataset.id }); ui.repaint(); },
       });
     },
-    async next(el, st) { const t = el.querySelector('#wtext').value.trim(); if (t) await call('voice.addSample', { text: t, name: `Pasted writing (${t.split(/\s+/).slice(0, 5).join(' ')}…)` }); } },
+    async next(el) { await el.__saveWriting?.(); writingExtra = 0; } },
 
   { id: 'letters', ask: 'Got a cover letter you’re proud of?', help: 'Drop in one or two you’ve sent. We’ll learn how you open, how you tell a story and how you sign off, so the letters we write sound like yours.', skip: 'I don’t have one',
     body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); const when = st.letterWhen || 'always'; return `<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
@@ -208,7 +229,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['resume', 'linkedin']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your voice', ['writing', 'letters', 'connect']], ['Your matches', ['found', 'sweetspot', 'rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
+const SECTIONS = [['Your background', ['resume', 'linkedin']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your matches', ['found', 'sweetspot', 'rate']], ['Your resume', ['keep', 'fonts', 'design', 'done']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
 
 export async function render(root, params, app) {
@@ -429,6 +450,7 @@ ${section('How Margo works for you', [
 
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
 let fitExtra = 0;
+let writingExtra = 0;
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
 const blockedName = (u) => (u.match(/linkedin|indeed|glassdoor|ziprecruiter/i)?.[0] || '').toLowerCase().replace('linkedin', 'LinkedIn').replace('indeed', 'Indeed').replace('glassdoor', 'Glassdoor').replace('ziprecruiter', 'ZipRecruiter');
 // One job: paste the link, paste the description, or upload a file. Any one is enough.
@@ -441,7 +463,7 @@ ${n ? `<h3>Job ${n}</h3>` : ''}
 <label class="field">${dream ? 'Paste the job description, or describe your dream job' : 'Paste the job description'}<textarea class="job-text" placeholder="${dream ? 'Paste the posting, or tell us about it: the title, the kind of company, what you’d be doing' : 'Copy and paste the whole posting'}" style="min-height:86px"></textarea></label>
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr job-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
-${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : '<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">${dream ? 'Add my dream job' : 'Add this job'}</button></div>'}</div>`;
+${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : `<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">${dream ? 'Add my dream job' : 'Add this job'}</button></div>`}</div>`;
 }
 const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : x.fromMemory ? 'From memory' : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`;
 
