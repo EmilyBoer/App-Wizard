@@ -152,7 +152,7 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
       let file;
       if (url.pathname.startsWith('/app/')) file = staticFile(ROOT, url.pathname.slice(4), 'index.html');
       else file = staticFile(path.join(ROOT, 'site'), url.pathname, 'index.html');
-      res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
       fs.createReadStream(file).pipe(res);
     } catch (err) {
       const user = err.name === 'UserError' || err.name === 'ClaudeError';
