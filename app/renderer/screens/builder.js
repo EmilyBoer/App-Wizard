@@ -82,7 +82,7 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       box.innerHTML = `<div class="look-cols">
 <section class="stack-s"><h3>Your resumes</h3>${sources.length ? `<div class="looks one">${sources.map((x) => `<button type="button" class="look look-own" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>${esc(x.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''))}</b><span class="btn small primary look-cta">Keep this design</span></button>`).join('')}</div><p class="tiny muted">We rebuild yours, fonts and all, then show it next to the original so you can compare.</p>` : '<p class="small muted">Add a resume as a PDF to keep its design.</p>'}</section>
 <section class="stack-s"><h3>Our designs</h3><div class="looks one">${looks.map((l) => `<button type="button" class="look" data-pick="look:${l.id}" aria-pressed="${pick === `look:${l.id}`}"><span class="sheet-wrap"><span class="sheets" tabindex="-1"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:resume"></iframe></span><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:letter"></iframe></span></span></span><span class="tiny muted">Scroll for the cover letter</span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span><span class="btn small primary look-cta">Use this design</span></button>`).join('')}</div></section></div>`;
-      sources.forEach(async (x) => { const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`); if (!t || !slot) return; if (t.mime === 'application/pdf') { const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(t.base64), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); slot.innerHTML = `<iframe tabindex="-1" title="" src="${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" class="own-pdf-thumb"></iframe>`; } else slot.innerHTML = `<img src="data:${t.mime};base64,${t.base64}" alt="">`; });
+      sources.forEach(async (x) => { const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`); if (!t || !slot) return; if (t.mime === 'application/pdf') { try { slot.append(await pdfFirstPage(t.base64, slot.clientWidth * 2)); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">We couldn’t show a preview of this file.</span>'; } } else slot.innerHTML = `<img src="data:${t.mime};base64,${t.base64}" alt="">`; });
       const docs = Object.fromEntries(looks.flatMap((l) => [[`${l.id}:resume`, l.resume], [`${l.id}:letter`, l.letter]]));
       box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = docs[f.dataset.doc]; });
       const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
@@ -501,6 +501,18 @@ ${section('How Margo works for you', [
 
 // Paste a link or text, or drop a file; shows what's been added for this kind of job.
 // ----- The bullet vault, right after the resumes: settle, confirm, strengthen, edit -----
+// The first page of a PDF as a picture, the same in every browser (browsers' own PDF viewers can't be sized to fit).
+let pdfLib;
+async function pdfFirstPage(base64, width) {
+  pdfLib ||= await import(new URL('../vendor/pdfjs/pdf.min.mjs', import.meta.url).href).then((m) => { m.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href; return m; });
+  const doc = await pdfLib.getDocument({ data: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)) }).promise;
+  const page = await doc.getPage(1);
+  const vp = page.getViewport({ scale: 1 }); const scale = Math.max(1, width / vp.width);
+  const canvas = document.createElement('canvas'); const v = page.getViewport({ scale });
+  canvas.width = v.width; canvas.height = v.height; canvas.style.width = '100%'; canvas.style.display = 'block';
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: v }).promise;
+  return canvas;
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "2021-06" reads as "Jun 2021"; "present" as "I still work there".
 const niceDate = (v, field) => { if (!['start', 'end'].includes(field)) return v; if (/present|current|now/i.test(v)) return 'I still work there'; const m = String(v).match(/^(\d{4})-(\d{2})/); return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : v; };
