@@ -189,7 +189,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const recs = files.map((f) => {
         const prepared = prepareFile(f);
         const rec = { id: id('m_'), name: f.name, mime: prepared.mime, added: now().toISOString(), kind: 'other', summary: '', text: prepared.text || '', raw: prepared.base64 || null, original: /\.docx$/i.test(f.name) && !prepared.problem ? (Buffer.isBuffer(f.data) ? f.data.toString('base64') : f.data) : null, problem: prepared.problem || null };
-        if (!prepared.problem && (!hasKey || defer)) Object.assign(rec, { waiting: true, kind: kind === 'linkedin' || /linkedin|profile/i.test(f.name) ? 'linkedin' : 'resume', summary: 'We’ll read this once Claude is connected.' });
+        if (!prepared.problem && (!hasKey || defer)) Object.assign(rec, { waiting: true, kind: kind === 'linkedin' || /linkedin|profile/i.test(f.name) ? 'linkedin' : 'resume', summary: hasKey ? 'Added. We’ll read it when you press Continue.' : 'We’ll read this once Claude is connected.' });
         return { rec, prepared };
       });
       progress('materials', `Reading ${recs.length} file${recs.length === 1 ? '' : 's'}…`);
