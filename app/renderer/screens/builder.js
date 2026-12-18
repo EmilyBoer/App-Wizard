@@ -33,7 +33,7 @@ const Q = [
 
   { id: 'resume', ask: 'Let’s start with your resumes, all of them.', help: 'Drop in every resume you have: old ones, different versions, ones made for different jobs. We put them all together to learn your full work history and build your bullet vault.',
     body: (st) => `<section class="drop" id="drop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your resumes here</div><div class="muted small">As many as you have. PDF, Word, text or screenshots.</div><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
-${st.materials.length ? `<div class="list">${st.materials.map((m) => `<div class="item">${m.problem ? tag('Can’t read', 'alert') : tag((KIND[m.kind] || KIND.other)[0], (KIND[m.kind] || KIND.other)[1])}<div class="grow"><div>${esc(m.name)}</div><div class="small muted">${esc(m.problem || m.summary || '')}</div></div><button class="btn small" data-act="rmfile" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}
+${st.materials.length ? `<div class="files">${st.materials.map((m) => `<div class="file${m.problem ? ' bad' : ''}"><span class="file-mark" aria-hidden="true">${m.problem ? '!' : '✓'}</span><div class="grow"><div class="file-name">${esc(m.name)}</div><div class="file-note">${esc(m.problem || (m.waiting ? 'Added' : m.summary) || 'Added')}</div></div><button class="file-x" data-act="rmfile" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`).join('')}</div>` : ''}
 ${st.materials.length ? `<p class="small"><b>${st.materials.length} file${st.materials.length === 1 ? '' : 's'} added.</b> ${st.materials.length < 3 ? 'Got more? Older or different versions help.' : 'Great, the more the better.'}</p>` : ''}`,
     mount(el, st, ui) {
       dropZone(el.querySelector('#drop'), el.querySelector('#files'), async (files) => {
@@ -49,7 +49,7 @@ ${st.materials.length ? `<p class="small"><b>${st.materials.length} file${st.mat
     body: (st) => { const li = st.materials.filter((m) => m.kind === 'linkedin'); return `<label class="field"><span>Your LinkedIn profile link</span><input type="text" id="li" value="${esc(st.profile.contact?.linkedin || '')}" placeholder="linkedin.com/in/your-name" autocomplete="off"></label>
 <div class="or-rule"><span>or</span></div>
 <section class="drop" id="lidrop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your LinkedIn PDF here</div><div class="muted small" style="max-width:460px"><a href="https://www.linkedin.com/in/me/" target="_blank" rel="noopener">Open your profile</a>, press the <b>three dots (…)</b> or <b>More</b> under your name, then choose <b>Save to PDF</b>.</div><label class="btn secondary">Choose file<input type="file" class="sr" id="lifile" accept=".pdf"></label></section>
-${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('LinkedIn', 'good')}<div class="grow">${esc(m.name)}</div><button class="btn small" data-act="rmfile" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}`; },
+${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class="file-mark" aria-hidden="true">✓</span><div class="grow"><div class="file-name">${esc(m.name)}</div><div class="file-note">Added</div></div><button class="file-x" data-act="rmfile" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`).join('')}</div>` : ''}`; },
     mount(el, st, ui) {
       dropZone(el.querySelector('#lidrop'), el.querySelector('#lifile'), async (files) => {
         const link = el.querySelector('#li').value.trim();
@@ -265,7 +265,7 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 
 // Setup sections, shown above each question (the bar shows overall progress).
 const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Your resume', ['keep', 'fonts', 'design']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']]];
-const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
+const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : SECTIONS[i][0]; };
 
 export async function render(root, params, app) {
   document.body.classList.add('building');
@@ -301,7 +301,7 @@ export async function render(root, params, app) {
     call('setup.go', { step: app.overview.setup.step, at: q.id }).catch(() => {});
     const pct = Math.round((idx / (list.length - 1)) * 100);
     root.innerHTML = `<div class="page" style="max-width:760px;padding-top:32px">
-<div class="stack-s"><div class="row between"><span class="eyebrow">${back ? 'Profile' : sectionOf(q.id)}${q.optional && !back ? ' · Optional' : ''}</span>${back ? '<a href="#/profile" class="small">Back to Profile</a>' : ''}</div>
+<div class="stack-s"><div class="row between"><span class="eyebrow">${back ? 'Profile' : `${sectionOf(q.id)} · Step ${idx + 1} of ${list.length}`}${q.optional && !back ? ' · Optional' : ''}</span>${back ? '<a href="#/profile" class="small">Back to Profile</a>' : ''}</div>
 <div style="height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--spark-deep);border-radius:999px"></div></div></div>
 <div><h1 style="margin-top:24px">${typeof q.ask === 'function' ? q.ask(st) : q.ask}</h1><p class="muted" style="font-size:18px;line-height:28px">${typeof q.help === 'function' ? q.help(st) : q.help}</p></div>
 <div id="qbody" class="stack"></div>

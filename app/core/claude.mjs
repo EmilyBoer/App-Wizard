@@ -29,16 +29,25 @@ export function makeClaude({ apiKey, model = 'claude-sonnet-5-5', fastModel = 'c
       if (res.status >= 500 || res.status === 529) throw new ClaudeError('Claude is having trouble right now. Try again in a few minutes.');
       throw new ClaudeError(`Claude said: ${msg}`);
     }
+    lastStop = body.stop_reason;
     return (body.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
   }
+  let lastStop = null;
 
   /** Ask for JSON. Retries once if the answer isn't valid JSON. */
   async function json(opts) {
     const system = opts.system + '\n\nReply with JSON only, no other text, matching the shape described.';
     let text = await send({ ...opts, system });
-    try { return parseJson(text); } catch {
-      text = await send({ ...opts, system: system + '\nYour last reply was not valid JSON. Reply with valid JSON only.' });
-      return parseJson(text);
+    try { return parseJson(text); } catch (e1) {
+      // A reply cut off for length gets more room on the retry; anything else gets a nudge.
+      const cut = lastStop === 'max_tokens';
+      console.error(`Claude JSON failed (stop: ${lastStop}, ${text.length} chars): ${e1.message}`);
+      const maxTokens = cut ? Math.min((opts.maxTokens || 4000) * 2, 32000) : opts.maxTokens;
+      text = await send({ ...opts, maxTokens, system: system + (cut ? '\nKeep it complete: shorter wording is fine, but finish the JSON.' : '\nYour last reply was not valid JSON. Reply with valid JSON only.') });
+      try { return parseJson(text); } catch (e2) {
+        console.error(`Claude JSON failed again (stop: ${lastStop}, ${text.length} chars): ${e2.message}`);
+        throw new ClaudeError('Claude’s answer came back incomplete. Try again in a minute.');
+      }
     }
   }
   /** Research with Claude's web search. Returns { text, sources }. Continues a paused turn up to 3 times. */

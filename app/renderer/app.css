@@ -745,3 +745,14 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 /* "or" between two ways to do the same thing */
 .or-rule { display: flex; align-items: center; gap: 12px; color: var(--ink-muted); font-size: 14px; }
 .or-rule::before, .or-rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* added files: quiet rows on plum, a lime check, an X to remove */
+.files { display: grid; }
+.file { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.file:last-child { border-bottom: 0; }
+.file-mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--lime); color: var(--plum-night); flex: none; }
+.file.bad .file-mark { background: var(--pink); }
+.file-name { font-size: 15px; overflow-wrap: anywhere; }
+.file-note { font-size: 13px; color: var(--ink-muted); }
+.file-x { background: none; border: 0; color: var(--ink-muted); font-size: 24px; line-height: 1; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; flex: none; }
+.file-x:hover { color: var(--ink); background: var(--quiet-fill); }
