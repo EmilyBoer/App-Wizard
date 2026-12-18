@@ -327,7 +327,7 @@ ${dev && !back ? `<div class="dev-skip">
     if (q.id === 'design' && st.keep) {
       root.querySelector('.page').style.maxWidth = '1280px';
       foot.innerHTML = '';
-      await compareView(body, { onSettled: () => { foot.innerHTML = `${idx > 0 && !back ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn primary big" data-act="next">Looks right</button><button class="btn link" data-act="usetpl" style="color:var(--ink-muted)">Use a template instead</button>`; } });
+      await compareView(body, { onSettled: () => { foot.innerHTML = `${idx > 0 && !back ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn primary big" data-act="next">Looks right</button><button class="btn link" data-act="usetpl" style="color:var(--ink-muted)">Pick one of our designs instead</button>`; } });
       return;
     }
     if (q.id === 'design') { root.querySelector('.page').style.maxWidth = '1280px'; body.innerHTML = working('Loading the preview…'); foot.innerHTML = navButtons(q, idx); await embedPage(body, 5, app, { title: false }); return; }
@@ -348,7 +348,7 @@ ${dev && !back ? `<div class="dev-skip">
     prev: () => leave(() => go(idx - 1)),
     skip: async () => { list[idx].leave?.(); app.go(`#/build/${await nextAfter(list[idx].id)}`); },
     later: () => leave(() => { document.body.classList.remove('building'); app.go('#/profile'); }),
-    usetpl: async () => { await call('own.use', { on: false }); await call('own.choose', { keep: false }); toast('Pick a design any time in Profile, Resume design.'); app.go(`#/build/${await nextAfter('design')}`); },
+    usetpl: async () => { await call('own.use', { on: false }); await call('own.choose', { keep: false }); dirty = false; app.go('#/build/keep'); },
     next: (b) => act(b, async () => {
       const q = list[idx];
       const r = q.next ? await q.next(root.querySelector('#qbody'), st, ui) : undefined;
