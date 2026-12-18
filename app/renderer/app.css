@@ -819,3 +819,17 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .sheets { display: block; }
 .sheets .dz-mini { width: 100%; margin-bottom: 12px; }
 .sheets .dz-mini:last-child { margin-bottom: 0; }
+
+/* fonts step: each font on its own, a real sample, the upload steps folded away */
+.font-cards { display: grid; gap: var(--s5, 32px); }
+.font-card { display: grid; gap: 10px; padding-bottom: var(--s5, 32px); border-bottom: 1px solid var(--line); }
+.font-card:last-child { border-bottom: 0; }
+.font-name { font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--eggshell); }
+.font-sample { background: var(--paper-white); color: var(--plum-night); border-radius: 6px; padding: 18px 20px; font-size: 18px; line-height: 1.5; }
+.font-own > summary { cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
+.font-own > summary::-webkit-details-marker { display: none; }
+.font-own > summary::after { content: " ▾"; }
+.font-own[open] > summary::after { content: " ▴"; }
+.font-own > div { padding-top: 12px; font-size: 15px; }
+.font-own label.btn { justify-self: start; }
+.font-card .file-mark { background: var(--lime); color: var(--plum-night); }

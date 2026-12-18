@@ -42,7 +42,24 @@ export async function fontsPanel(el, { compact = false, onChange } = {}) {
   const fonts = own?.fonts || [];
   const status = (f) => (f.status === 'system' ? (installed(f.family) ? 'here' : 'missing') : f.status);
   const needs = fonts.filter((f) => status(f) === 'missing');
-  el.innerHTML = !fonts.length
+  if (!compact && fonts.length) {
+    // Setup: show each font as it will really look, and keep the upload steps folded away until they want them.
+    const fams = [...new Set(fonts.flatMap((f) => [f.use, f.status === 'free' ? f.family : null]).filter(Boolean))];
+    if (fams.length && !document.querySelector('link[data-preview-fonts]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.previewFonts = '1'; l.href = `https://fonts.googleapis.com/css2?${fams.map((f) => `family=${encodeURIComponent(f)}:wght@400;700`).join('&')}&display=swap`; document.head.append(l); }
+    const sample = 'Led the move of 1,200 pages to a new CMS with no missed launches.';
+    el.innerHTML = `<div class="font-cards">${fonts.map((f) => { const s = status(f); const ready = s !== 'missing'; return `<section class="font-card">
+  <div class="tiny muted">Your resume uses</div><div class="font-name" style="font-family:'${esc(s === 'free' ? f.family : f.use)}',var(--display)">${esc(f.family)}</div>
+  ${ready ? `<p class="small"><span class="file-mark" aria-hidden="true" style="display:inline-grid;vertical-align:middle;margin-right:6px">✓</span>${esc(STATUS[s][2])}</p>`
+    : `<p class="small muted">Until you add it, we use <b>${esc(f.use)}</b>${f.exactWidths ? ', which has the same letter widths, so lines break the same way' : ', the closest free match'}. Here’s how it reads:</p>
+  <div class="font-sample" style="font-family:'${esc(f.use)}',sans-serif"><b>Your Name</b><br>${esc(sample)}</div>
+  <details class="font-own"><summary>I’d rather use ${esc(f.family)}</summary><div class="stack-s">
+  <div><b>Mac:</b> open Font Book, find ${esc(f.family)}, right-click it and choose Show in Finder. Upload every file for it (regular, bold, italic).</div>
+  <div><b>Windows:</b> open C:\\Windows\\Fonts, copy its files to your desktop, then upload them.</div>
+  <div><b>Canva or a paid font:</b> Canva doesn’t let you download its fonts. If you bought the font, use the files you got.</div>
+  <div class="tiny muted">Only upload fonts you’re allowed to use. They stay in Margo and go into your PDFs.</div>
+  <label class="btn small primary">Upload ${esc(f.family)}<input type="file" class="sr" multiple accept=".ttf,.otf,.woff,.woff2" data-upload="${esc(f.family)}"></label></div></details>`}
+</section>`; }).join('')}</div>`;
+  } else el.innerHTML = !fonts.length
     ? `<div class="note info">${own?.fromImage ? 'This is a picture, so the fonts aren’t listed inside it. We’ll name them when we rebuild your design, and you can upload them then in Profile, Resume design.' : 'We couldn’t find font names in this file. We’ll name them when we rebuild your design.'}</div>`
     : `<div class="list">${fonts.map((f) => { const s = status(f); const [label, kind, note] = STATUS[s]; return `<div class="item own-font">
   <div class="grow"><div class="own-font-name" style="font-family:'${esc(f.family)}','${esc(f.use)}',sans-serif">${esc(f.family)}</div>

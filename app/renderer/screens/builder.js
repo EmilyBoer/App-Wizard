@@ -100,7 +100,7 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       await call('own.start', { id });
     } },
 
-  { id: 'fonts', when: (st) => st.keep === true && st.ownFonts > 0, ask: 'Your resume uses these fonts.', help: 'To match your design exactly, we need each one. Upload any that are missing now, or do it later in Profile, Resume design. Until then we use the closest free match.', skip: 'Do this later',
+  { id: 'fonts', when: (st) => st.keep === true && st.ownFonts > 0, ask: 'Here are your resume’s fonts.', help: 'For any font we don’t have, we use the closest free one, shown below. Want your exact font? Open its steps and upload it, now or later in Profile, Resume design.', skip: 'Do this later',
     body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
 
   { id: 'design', ask: (st) => (st.keep ? 'Here’s your design, rebuilt.' : 'Now make it yours.'), help: (st) => (st.keep ? 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.' : 'Fine-tune the layout, colors, fonts and spacing. Your cover letter changes with it, so the two always match. Don’t worry, you can change any of this later in Profile, Resume design.'), custom: true },
@@ -545,7 +545,8 @@ ${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="
   box.querySelectorAll('[data-bullet]').forEach((t) => (t.onchange = () => call('profile.updateBullet', { bulletId: t.dataset.bullet, text: t.value }).then(() => toast('Saved.'))));
   box.querySelectorAll('[data-role]').forEach((t) => (t.onchange = () => call('profile.updateRole', { roleId: t.dataset.role, [t.dataset.f]: t.value }).then(() => toast('Saved.'))));
   box.querySelectorAll('[data-contact]').forEach((t) => (t.onchange = () => call('profile.setContact', { [t.dataset.contact]: t.value })));
-  on(box, {
+  // One click listener for the vault, however many times it redraws (stacked listeners ran each click several times).
+  box._acts = {
     settle: async (b) => {
       const row = box.querySelector(`[data-conflict="${b.dataset.id}"]`);
       const value = b.dataset.v ?? row.querySelector('.other-v').value.trim();
@@ -567,7 +568,8 @@ ${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="
     thinopen: (b) => { const row = b.closest('[data-check]'); row.querySelector('.c-text').classList.remove('hidden'); row.querySelector('[data-act=thinsave]').classList.remove('hidden'); row.querySelector('.c-text').focus(); b.remove(); },
     thinsave: async (b) => { const t = b.closest('[data-check]').querySelector('.c-text').value.trim(); if (t.length < 8) return toast('Tell us a little more first.', true); await call('profile.addBullet', { company: b.dataset.company, text: t }); again(); },
     addrole: () => modal(`<h2>Add a job</h2><div class="grid"><label class="field">Title<input type="text" id="rt"></label><label class="field">Company<input type="text" id="rc"></label><label class="field">Start (YYYY-MM)<input type="text" id="rs" placeholder="2020-04"></label><label class="field">End (YYYY-MM)<input type="text" id="re" placeholder="2021-01"></label></div><div class="row"><button class="btn primary" id="radd">Add it</button><button class="btn" data-close>Cancel</button></div>`, { onMount: (m, close) => { m.querySelector('#radd').onclick = async () => { try { await call('profile.addRole', { title: m.querySelector('#rt').value, company: m.querySelector('#rc').value, start: m.querySelector('#rs').value, end: m.querySelector('#re').value, bullets: [] }); close(); again(); } catch (e) { toast(e.message, true); } }; } }),
-  });
+  };
+  if (!box._bound) { box._bound = true; box.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); const fn = el && box.contains(el) && box._acts[el.dataset.act]; if (fn) { e.preventDefault(); Promise.resolve(fn(el, e)).catch(() => {}); } }); }
 }
 
 // The prompt people paste into Claude (with Gmail or Google Drive connected) to gather their files.
