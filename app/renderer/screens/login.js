@@ -78,7 +78,7 @@ export async function render(root, _params, app) {
     </form>`}
     <p class="small">${mode === 'login' ? 'New here?' : mode === 'create' || mode === 'waitlist' ? 'Already have an account?' : ''}
       <button class="btn link" data-mode="${mode === 'login' ? (gated ? 'waitlist' : 'create') : 'login'}">${mode === 'login' ? (gated ? 'Join the waitlist' : 'Create an account') : mode === 'create' || mode === 'waitlist' ? 'Log in' : 'Back to log in'}</button></p>
-    ${mode === 'waitlist' ? '<p class="small">Got an invite by email? <button class="btn link" data-mode="create">Sign up with that email</button></p>' : ''}
+    ${mode === 'waitlist' ? '<div class="row"><button class="btn secondary" data-mode="create">I have an invite</button><span class="small muted">Sign up with the email your invite went to.</span></div>' : ''}
     ${status.dev ? `<div class="dev-skip">
       <button type="button" class="btn link small" data-dev>Developer skip</button>
     </div>` : ''}
