@@ -714,9 +714,11 @@ details[open] > summary { margin-bottom: var(--s3); }
 .gather b { color: var(--paper-white); font-size: 17px; }
 .gather span { color: var(--mist); }
 /* Welcome: the Claude prompt box sits on plum, outlined, not a cream card */
-.claude-help.card { background: transparent; box-shadow: inset 0 0 0 1.5px var(--plum); color: var(--eggshell); }
-.claude-help .muted { color: var(--mist); }
-.claude-help .btn.secondary { background: var(--pink); color: var(--plum-night); border-color: var(--pink); }
+.claude-help.card { background: var(--paper-white); box-shadow: none; color: var(--plum-night); margin-top: var(--s5, 32px); }
+.claude-help .eyebrow { color: var(--plum); }
+.claude-help-title { font-size: 18px; }
+.claude-help .muted { color: var(--plum); }
+.claude-help .btn.secondary { background: var(--pink); color: var(--plum-night); border-color: var(--plum-night); }
 
 /* Welcome: its Next button is pink */
 .welcome-next.btn.primary { background: var(--pink); border-color: var(--pink); color: var(--plum-night); }

@@ -12,12 +12,16 @@ const RATE_TARGET = 10;
 const Q = [
   { id: 'welcome', ask: 'Let’s get you started.', help: 'This process takes about 15 minutes, and it goes faster if you have everything in one place. Here’s what we need you to gather.', cta: 'Next',
     body: () => `<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>
-<section class="card tight stack claude-help"><b>Use a Claude prompt to find this stuff for you</b><p class="small"><b>What you’ll need:</b> Claude connected to wherever your files are kept, like Gmail or Google Drive.</p><p class="small">Copy the prompt and paste it into a new chat in Claude. It digs through your files and hands back your resumes, cover letters and writing. Save what it gives you, then add it here.</p><div class="row"><button type="button" class="btn secondary" data-copyprompt>Copy the prompt</button><span class="tiny muted" data-copied></span></div></section>`,
+<section class="card tight stack claude-help"><span class="eyebrow">Optional</span><b class="claude-help-title">Use a Claude prompt to find this stuff for you</b><p class="small"><b>What you’ll need:</b> Claude connectors set up to wherever your files are kept, like Gmail or Google Drive.</p><p class="small">Copy the prompt and paste it into Claude. It digs through your files and hands back your resumes, cover letters, writing and job postings. Save what it gives you, then add it here.</p><div class="row"><button type="button" class="btn secondary" data-copyprompt>Copy the prompt</button><span class="tiny" data-copied></span></div></section>`,
     mount(el) {
       el.querySelector('[data-copyprompt]').onclick = async () => {
-        try { await navigator.clipboard.writeText(GATHER_PROMPT); el.querySelector('[data-copied]').textContent = 'Copied. Paste it into Claude.'; }
-        catch { el.querySelector('[data-copied]').textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
+        const said = document.querySelector('.claude-help [data-copied]');
+        try { await navigator.clipboard.writeText(GATHER_PROMPT); said.textContent = 'Copied. Paste it into Claude.'; }
+        catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
       };
+      // The Claude prompt is optional, so it sits below the Next button.
+      const help = el.querySelector('.claude-help'); const foot = document.getElementById('qfoot');
+      if (help && foot) foot.after(help);
       // The heading and intro fade in word by word (still for anyone who prefers less motion).
       document.querySelectorAll('#screen h1, #screen h1 + p').forEach((n, k) => {
         if (n.dataset.faded) return; n.dataset.faded = '1';
