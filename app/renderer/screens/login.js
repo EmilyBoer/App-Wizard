@@ -29,7 +29,7 @@ export async function render(root, _params, app) {
 
   const title = { waitlist: 'Margo is invite-only for now', listed: 'You’re on the list', login: 'Welcome back', create: 'Let’s get you set up', forgot: 'Reset your password', reset: 'Choose a new password', sent: 'Check your email' };
   const lede = {
-    waitlist: 'We’re letting people in a few at a time while we test. Leave your email and we’ll send you an invite.',
+    waitlist: 'While we test, we’re only letting a few people in at a time. Leave your email and we’ll send you an invite.',
     listed: 'Thanks. We’ll email you when there’s a spot.',
     login: 'Log in to pick up where you left off.',
     create: '',
