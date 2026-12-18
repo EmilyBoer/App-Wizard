@@ -47,10 +47,9 @@ ${st.materials.length ? `<p class="small"><b>${st.materials.length} file${st.mat
 
   { id: 'linkedin', ask: 'Now your LinkedIn.', help: 'Paste your LinkedIn profile link, or save your profile as a PDF and drop it here.', skip: 'I’m not on LinkedIn',
     body: (st) => { const li = st.materials.filter((m) => m.kind === 'linkedin'); return `<label class="field"><span>Your LinkedIn profile link</span><input type="text" id="li" value="${esc(st.profile.contact?.linkedin || '')}" placeholder="linkedin.com/in/your-name" autocomplete="off"></label>
-<div class="card tight stack-s"><b>Or save your profile as a PDF</b>
-<ol class="small" style="margin:0;padding-left:20px"><li><a href="https://www.linkedin.com/in/me/" target="_blank" rel="noopener">Open your LinkedIn profile</a> (you may need to sign in).</li><li>Under your name, just below your connections, press the <b>three dots (…)</b>. On some screens it says <b>More</b> or <b>Resources</b>.</li><li>Choose <b>Save to PDF</b>. It downloads as Profile.pdf.</li><li>Drop it here.</li></ol>
-<section class="drop" id="lidrop" style="padding:20px"><div class="muted small">Drop Profile.pdf here</div><label class="btn secondary small">Choose file<input type="file" class="sr" id="lifile" accept=".pdf"></label></section>
-${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('LinkedIn', 'good')}<div class="grow">${esc(m.name)}</div><button class="btn small" data-act="rmfile" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}</div>`; },
+<div class="or-rule"><span>or</span></div>
+<section class="drop" id="lidrop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your LinkedIn PDF here</div><div class="muted small" style="max-width:460px"><a href="https://www.linkedin.com/in/me/" target="_blank" rel="noopener">Open your profile</a>, press the <b>three dots (…)</b> or <b>More</b> under your name, then choose <b>Save to PDF</b>.</div><label class="btn secondary">Choose file<input type="file" class="sr" id="lifile" accept=".pdf"></label></section>
+${li.length ? `<div class="list">${li.map((m) => `<div class="item">${tag('LinkedIn', 'good')}<div class="grow">${esc(m.name)}</div><button class="btn small" data-act="rmfile" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}`; },
     mount(el, st, ui) {
       dropZone(el.querySelector('#lidrop'), el.querySelector('#lifile'), async (files) => {
         const link = el.querySelector('#li').value.trim();

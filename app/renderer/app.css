@@ -741,3 +741,7 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 @keyframes step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .btn.busy:hover { transition: none; }
 @media (prefers-reduced-motion: reduce) { body.building #qbody, body.building #screen h1 { animation: none; } }
+
+/* "or" between two ways to do the same thing */
+.or-rule { display: flex; align-items: center; gap: 12px; color: var(--ink-muted); font-size: 14px; }
+.or-rule::before, .or-rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
