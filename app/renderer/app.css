@@ -750,7 +750,7 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .files { display: grid; }
 .file { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .file:last-child { border-bottom: 0; }
-.file-mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--lime); color: var(--plum-night); flex: none; }
+.file-mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--plum-night); color: var(--lime); flex: none; }
 .file.bad .file-mark { background: var(--pink); }
 .file-name { font-size: 15px; overflow-wrap: anywhere; }
 .file-note { font-size: 13px; color: var(--ink-muted); }
@@ -784,3 +784,8 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .pick-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .pick-row:last-child { border-bottom: 0; }
 .pick-row input { flex: 1 1 200px; }
+
+/* jobs and results: the title wraps, Delete stays on the far right on one line */
+#vault details > summary > .grow { flex: 1 1 auto; min-width: 0; }
+#vault details > summary > [data-act="delrole"] { margin-left: auto; white-space: nowrap; flex: none; }
+.files .file-mark { background: var(--lime); color: var(--plum-night); }
