@@ -278,7 +278,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'profile.strengthenList': () => {
       const p = store().get('profile');
       const find = (bid) => { for (const r of p.roles) { const b = r.bullets.find((x) => x.id === bid); if (b) return { b, r }; } return null; };
-      return (p.strengthen || []).filter((x) => x.status !== 'skipped').map((x) => { const f = find(x.bulletId); return f ? { ...x, text: f.b.text, role: `${f.r.title} · ${f.r.company}` } : null; }).filter(Boolean);
+      return (p.strengthen || []).map((x) => { const f = find(x.bulletId); return f ? { ...x, text: f.b.text, role: `${f.r.title} · ${f.r.company}` } : null; }).filter(Boolean);
     },
     'profile.answerStrengthen': async ({ id: qid, answer }) => {
       answer = String(answer || '').trim();
@@ -298,6 +298,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     },
     'profile.checks': () => { const p = store().get('profile'); return vaultChecks(p, p.checksDismissed || []); },
     'profile.dismissCheck': ({ id: cid }) => store().update('profile', (x) => { x.checksDismissed = [...new Set([...(x.checksDismissed || []), cid])]; }),
+    'profile.reopenStrengthen': ({ id: qid }) => store().update('profile', (x) => { const it = (x.strengthen || []).find((y) => y.id === qid); if (it) it.status = 'pending'; }),
     'profile.skipStrengthen': ({ id: qid }) => store().update('profile', (x) => { const it = (x.strengthen || []).find((y) => y.id === qid); if (it) it.status = 'skipped'; }),
     'profile.undoStrengthen': ({ id: qid }) => store().update('profile', (x) => {
       const it = (x.strengthen || []).find((y) => y.id === qid);
