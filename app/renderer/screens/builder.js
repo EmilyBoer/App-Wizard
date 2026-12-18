@@ -10,6 +10,20 @@ const RATE_TARGET = 10;
 
 // Each question: id, ask (the headline), help, when(st) to include it, body(st, ui), mount(el, st, ui), next(el, st) → false to stay, skip text.
 const Q = [
+  { id: 'welcome', ask: 'Let’s get you started.', help: 'We’re about to learn your whole career, so everything we write sounds like you and stays true. It takes about 15 minutes, and it goes faster with everything in one place.', cta: 'I’ve got them, let’s go', skip: 'I’ll gather as I go',
+    body: () => `<section class="card stack welcome-list"><h3>Take a minute to gather these</h3><p class="small muted">Check your email and the files on your computer.</p>
+<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span class="small muted">${d}</span></li>`).join('')}</ul>
+<p class="small">Gather them now or as you go. Either way works.</p></section>`,
+    mount(el) {
+      // The heading and intro fade in word by word (still for anyone who prefers less motion).
+      document.querySelectorAll('#screen h1, #screen h1 + p').forEach((n, k) => {
+        if (n.dataset.faded) return; n.dataset.faded = '1';
+        const words = n.textContent.split(/(\s+)/);
+        n.innerHTML = words.map((w) => (/^\s+$/.test(w) ? w : `<span class="fade-word">${esc(w)}</span>`)).join('');
+        n.querySelectorAll('.fade-word').forEach((sp, j) => sp.style.setProperty('--d', `${(k * 0.6) + j * 0.06}s`));
+      });
+    } },
+
   { id: 'resume', ask: 'Let’s start with your resumes, all of them.', help: 'Drop in every resume you have: old ones, different versions, ones made for different jobs. We put them all together to learn your full work history and build your bullet vault.',
     body: (st) => `<section class="drop" id="drop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your resumes here</div><div class="muted small">As many as you have. PDF, Word, text or screenshots.</div><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
 ${st.materials.length ? `<div class="list">${st.materials.map((m) => `<div class="item">${m.problem ? tag('Can’t read', 'alert') : tag((KIND[m.kind] || KIND.other)[0], (KIND[m.kind] || KIND.other)[1])}<div class="grow"><div>${esc(m.name)}</div><div class="small muted">${esc(m.problem || m.summary || '')}</div></div><button class="btn small" data-act="rmfile" data-id="${m.id}">Remove</button></div>`).join('')}</div>` : ''}
@@ -244,7 +258,7 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['resume', 'linkedin', 'found']], ['Your resume', ['keep', 'fonts', 'design']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']]];
+const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Your resume', ['keep', 'fonts', 'design']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : `${SECTIONS[i][0]} · Part ${i + 1} of ${SECTIONS.length}`; };
 
 export async function render(root, params, app) {
@@ -318,7 +332,7 @@ ${dev && !back ? `<div class="dev-skip"><span class="tiny muted">Developer:</spa
   }
 
   function navButtons(q, i) {
-    return `${i > 0 && !back ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn primary big" data-act="next" data-busy="${q.id === 'resume' ? 'Reading your resume…' : 'Saving…'}">${back ? 'Save' : 'Continue'}</button>${q.skip && !back ? `<button class="btn link" data-act="skip" style="color:var(--ink-muted)">${esc(q.skip)}</button>` : ''}<span data-progress="builder" class="small muted"></span>`;
+    return `${i > 0 && !back ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn primary big" data-act="next" data-busy="${q.id === 'resume' ? 'Reading your resume…' : 'Saving…'}">${back ? 'Save' : esc(q.cta || 'Continue')}</button>${q.skip && !back ? `<button class="btn link" data-act="skip" style="color:var(--ink-muted)">${esc(q.skip)}</button>` : ''}<span data-progress="builder" class="small muted"></span>`;
   }
 
   on(root, {

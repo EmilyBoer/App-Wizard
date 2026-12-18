@@ -710,3 +710,11 @@ details[open] > summary { margin-bottom: var(--s3); }
 /* On light cards that sit on plum (setup, sign-in), the outlined main button switches to plum so it stays readable. */
 html:not(.light-app):not(.dark-app) :is(.card, .modal, .list) .btn.primary { color: var(--plum-night); border-color: var(--plum-night); }
 html:not(.light-app):not(.dark-app) :is(.card, .modal, .list) .btn.primary:hover { background: var(--plum-night); color: var(--lime); }
+
+/* Setup welcome: words fade in one after another */
+.fade-word { opacity: 0; animation: fade-word .5s ease forwards; animation-delay: var(--d, 0s); display: inline; }
+@keyframes fade-word { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
+@media (prefers-reduced-motion: reduce) { .fade-word { opacity: 1; animation: none; } }
+.gather { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.gather li { display: grid; gap: 2px; padding-left: 28px; position: relative; }
+.gather li::before { content: "✦"; position: absolute; left: 0; top: 0; color: var(--pink); }
