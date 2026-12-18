@@ -730,3 +730,9 @@ details[open] > summary { margin-bottom: var(--s3); }
 /* Sign-in: the headline and welcome line sit in the middle of the left side, not at the bottom */
 .login .art { justify-content: flex-start; }
 .login .art > .stack { margin: auto; text-align: center; align-items: center; transform: translateY(-6vh); }
+
+/* setup steps: each new step eases in, so moving on feels like one smooth motion */
+body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-out both; }
+@keyframes step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.btn.busy:hover { transition: none; }
+@media (prefers-reduced-motion: reduce) { body.building #qbody, body.building #screen h1 { animation: none; } }

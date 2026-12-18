@@ -35,10 +35,16 @@ export function toast(msg, err = false) {
 /** Run an action from a button: shows a spinner, reports errors kindly. */
 export async function act(btn, fn, { done } = {}) {
   const label = btn?.innerHTML;
-  if (btn) { btn.classList.add('busy'); btn.innerHTML = `<span class="spin"></span> ${btn.dataset.busy || 'Working…'}`; }
+  // Quick actions finish before anyone would notice, so the label only changes if the work takes a moment.
+  // The button keeps its width either way, so it never shrinks or jumps.
+  let timer;
+  if (btn) {
+    btn.style.minWidth = `${btn.offsetWidth}px`; btn.classList.add('busy');
+    timer = setTimeout(() => { if (btn.isConnected) btn.innerHTML = `<span class="spin"></span> ${btn.dataset.busy || 'Working…'}`; }, 400);
+  }
   try { const r = await fn(); if (done) toast(done); return r; }
   catch (e) { toast(e.message, true); throw e; }
-  finally { if (btn && btn.isConnected) { btn.classList.remove('busy'); btn.innerHTML = label; } }
+  finally { clearTimeout(timer); if (btn && btn.isConnected) { btn.classList.remove('busy'); btn.innerHTML = label; btn.style.minWidth = ''; } }
 }
 export const quiet = (p) => p.catch(() => {});
 
