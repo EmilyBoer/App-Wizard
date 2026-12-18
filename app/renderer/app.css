@@ -145,8 +145,8 @@ html.light-app .cs-land { background: var(--paper-white); box-shadow: inset 0 0 
 html.light-app .cs-section { border-top-color: var(--plum-night); }
 
 /* Pared-down light app: one dark button, quiet outlined secondary, plum night where lime used to be. */
-html.light-app .btn.primary { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
-html.light-app .btn.primary:hover { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.light-app .btn.primary { background: var(--paper-white); color: var(--plum-night); border: 2px solid var(--plum-night); }
+html.light-app .btn.primary:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 html.light-app .btn.secondary { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
 html.light-app .btn.secondary:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 html.light-app .nav .count { background: var(--plum-night); color: var(--eggshell); }
@@ -191,8 +191,10 @@ html.dark-app .btn.secondary { background: transparent; color: var(--eggshell); 
 html.dark-app .btn.secondary:hover { background: var(--eggshell); color: var(--plum-night); }
 html.dark-app :is(.card, .list, .job, .stat, .modal) .btn.secondary { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
 html.dark-app :is(.card, .list, .job, .stat, .modal) .btn.secondary:hover { background: var(--plum-night); color: var(--eggshell); }
-html.dark-app .card .btn.primary, html.dark-app .list .btn.primary, html.dark-app .modal .btn.primary { background: var(--plum-night); color: var(--eggshell); }
-html.dark-app .btn.primary:hover { color: var(--eggshell); }
+html.dark-app .btn.primary { background: transparent; color: var(--eggshell); border: 2px solid var(--eggshell); }
+html.dark-app .btn.primary:hover { background: var(--eggshell); color: var(--plum-night); }
+html.dark-app :is(.card, .list, .modal) .btn.primary { background: var(--paper-white); color: var(--plum-night); border-color: var(--plum-night); }
+html.dark-app :is(.card, .list, .modal) .btn.primary:hover { background: var(--plum-night); color: var(--eggshell); }
 .theme-btn { text-decoration: none; }
 body.building .theme-btn { display: none; } /* setup is always plum */
 @media (max-width: 640px) { .theme-btn { display: none; } } /* on phones the choice lives in Account */
@@ -287,8 +289,9 @@ p { margin: 0; }
 .btn.secondary, .btn.primary { text-decoration: none; border-radius: 999px; border: 1.5px solid var(--plum-night); padding: 8px 20px; color: var(--on-act); font-weight: 600; transition: background .12s, color .12s, border-color .12s; }
 .btn.secondary { background: var(--standard); }
 .btn.secondary:hover { background: var(--plum-night); color: var(--pink); border-color: var(--standard-hover-edge); }
-.btn.primary { background: var(--action); }
-.btn.primary:hover { background: var(--plum-night); color: var(--lime); border-color: var(--action-hover-edge); }
+.btn.primary { background: transparent; color: var(--lime); border: 2px solid var(--lime); padding: 8px 28px; }
+.btn.primary:hover { background: var(--lime); color: var(--plum-night); border-color: var(--lime); }
+/* Main buttons are outlined (Emily, Dec 17): an outline and its text in the accent; they fill in on hover. */
 .btn.big { min-height: 52px; padding: 12px 28px; font-size: 16px; }
 .btn.small.secondary, .btn.small.primary { padding: 4px 14px; }
 .btn.danger { color: var(--ink); }
@@ -704,3 +707,6 @@ details[open] > summary { margin-bottom: var(--s3); }
 @media (max-width: 640px) { .looks { grid-template-columns: minmax(0, 1fr); } }
 .dz-preview > * { flex-shrink: 0; } /* the scroll box must never squash the pages */
 .look .muted { color: var(--plum); }
+/* On light cards that sit on plum (setup, sign-in), the outlined main button switches to plum so it stays readable. */
+html:not(.light-app):not(.dark-app) :is(.card, .modal, .list) .btn.primary { color: var(--plum-night); border-color: var(--plum-night); }
+html:not(.light-app):not(.dark-app) :is(.card, .modal, .list) .btn.primary:hover { background: var(--plum-night); color: var(--lime); }
