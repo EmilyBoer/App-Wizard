@@ -615,7 +615,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (!claudeReady()) return { skipped: true };
       await methods['materials.readWaiting']();
       const st = methods['builder.status']();
-      if (st.hasResume && (st.profileStale || !st.profileBuilt)) { progress('builder', 'Putting your work history together…'); await methods['builder.buildProfile'](); }
+      if (st.hasResume && (st.profileStale || !st.profileBuilt)) await methods['builder.buildProfile']();
       return { ok: true };
     }),
     'builder.prepareWants': () => once('builder.prepareWants', async () => {
