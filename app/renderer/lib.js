@@ -4,8 +4,10 @@ const bridge = window.aw || {
   mode: 'web',
   async call(method, args) {
     const res = await fetch(`/api/${encodeURIComponent(method)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args || {}) });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || 'Something went wrong.');
+    const body = await res.json().catch(() => null);
+    // No answer we understand usually means the site is restarting after an update.
+    if (!body) throw new Error(res.status >= 500 ? 'Margo is updating. Try again in a minute.' : 'Something went wrong. Try again in a moment.');
+    if (!res.ok) throw new Error(body.error || 'Something went wrong. Try again in a moment.');
     return body.result;
   },
   onEvent(fn) { try { const es = new EventSource('/events'); es.onmessage = (e) => fn(JSON.parse(e.data)); } catch {} },

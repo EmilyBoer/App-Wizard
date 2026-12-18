@@ -134,3 +134,16 @@ test('hosted: invite-only sign-up, waitlist, feedback and the owner page', async
   assert.equal(o.feedback[0].page, 'Journey');
   assert.equal(o.invites.find((i) => i.token === inv.token).usedBy != null, true);
 });
+
+test('hosted: sign-in problems show their real message, not "something went wrong"', async () => {
+  const s = await start(tmpDir());
+  try {
+    const a = browser(s.port);
+    await a.call('auth.create', { name: 'Emily', email: 'emily@example.com', password: 'longenough' });
+    const b = browser(s.port);
+    const wrong = await b.call('auth.login', { email: 'emily@example.com', password: 'nope-nope-nope' });
+    assert.equal(wrong.status, 400); assert.match(wrong.error, /don't match/);
+    const taken = await b.call('auth.create', { name: 'Emily', email: 'emily@example.com', password: 'longenough' });
+    assert.equal(taken.status, 400); assert.match(taken.error, /already an account/);
+  } finally { s.close(); }
+});
