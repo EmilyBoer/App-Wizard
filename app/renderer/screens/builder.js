@@ -73,19 +73,22 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       if (p.conflicts.some((c) => c.chosen == null)) { toast('Settle the things that don’t match first. Pick whichever is right, or type it.', true); return false; }
     } },
 
-  { id: 'keep', ask: 'Pick your look.', help: 'Here’s your resume in every style, filled with your own work history, next to the cover letter that goes with it. The two always match. Pick one of ours, or keep the design of a resume you already have. Don’t worry, you can change it any time in Profile, Resume design.',
+  { id: 'keep', ask: 'Pick your look.', help: 'Now it’s time to choose the style of your resume: keep one of yours, or pick one of ours. Your cover letters will match it. Don’t worry, you can change it any time in our resume editor under Profile, Resume design, and fine-tune it until it looks just right.',
     body: () => '<div id="looks" class="stack">' + working('Laying out your resume in every style…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#looks');
       const [{ looks, chosen }, sources] = await Promise.all([call('design.looks'), call('own.sources')]);
       let pick = chosen && chosen !== 'own' ? `look:${chosen}` : null;
-      box.innerHTML = `<h3>Our designs</h3><div class="looks">${looks.map((l) => `<button type="button" class="look" data-pick="look:${l.id}" aria-pressed="${pick === `look:${l.id}`}"><span class="look-pair"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:resume"></iframe></span><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:letter"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`).join('')}</div>
-${sources.length ? `<h3>Or keep the design of one of your resumes</h3><p class="small muted">We rebuild it, fonts and all, then show ours next to yours so you can compare. Your cover letters get the same header.</p><div class="stack-s">${sources.map((x) => `<button type="button" class="look look-own" data-pick="own:${x.id}" aria-pressed="false"><b>${esc(x.name)}</b><span class="tiny muted">Keep this design</span></button>`).join('')}</div>` : ''}`;
+      box.innerHTML = `<div class="look-cols">
+<section class="stack-s"><h3>Your resumes</h3>${sources.length ? `<div class="looks one">${sources.map((x) => `<button type="button" class="look look-own" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>${esc(x.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''))}</b><span class="btn small primary look-cta">Keep this design</span></button>`).join('')}</div><p class="tiny muted">We rebuild yours, fonts and all, then show it next to the original so you can compare.</p>` : '<p class="small muted">Add a resume as a PDF to keep its design.</p>'}</section>
+<section class="stack-s"><h3>Our designs</h3><div class="looks one">${looks.map((l) => `<button type="button" class="look" data-pick="look:${l.id}" aria-pressed="${pick === `look:${l.id}`}"><span class="sheet-wrap"><span class="sheets" tabindex="-1"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:resume"></iframe></span><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:letter"></iframe></span></span></span><span class="tiny muted">Scroll for the cover letter</span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span><span class="btn small primary look-cta">Use this design</span></button>`).join('')}</div></section></div>`;
+      sources.forEach(async (x) => { const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`); if (!t || !slot) return; if (t.mime === 'application/pdf') { const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(t.base64), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); slot.innerHTML = `<iframe tabindex="-1" title="" src="${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH" class="own-pdf-thumb"></iframe>`; } else slot.innerHTML = `<img src="data:${t.mime};base64,${t.base64}" alt="">`; });
       const docs = Object.fromEntries(looks.flatMap((l) => [[`${l.id}:resume`, l.resume], [`${l.id}:letter`, l.letter]]));
       box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = docs[f.dataset.doc]; });
       const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
       fit(); window.addEventListener('resize', fit, { passive: true });
-      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; box.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+      const label = () => box.querySelectorAll('[data-pick]').forEach((x) => { const on = x.dataset.pick === pick; x.setAttribute('aria-pressed', String(on)); const c = x.querySelector('.look-cta'); if (c) c.textContent = on ? 'Selected' : x.dataset.pick.startsWith('own:') ? 'Keep this design' : 'Use this design'; });
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; label(); })); label();
       el.__pick = () => pick;
     },
     async next(el) {

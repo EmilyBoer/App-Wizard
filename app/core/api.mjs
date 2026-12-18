@@ -473,6 +473,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const resume = sample && d.own.sample ? d.own.sample : { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 4).map((r) => ({ ...r, bullets: r.bullets.slice(0, 4) })), skills: p.skills.slice(0, 12).map((x) => x.name), education: p.education, certifications: p.certifications };
       return { html: ownResumeHtml(resume, normalizeDesign({ ...d, mode: 'own' })) };
     },
+    'own.thumb': ({ id: mid }) => { const m = store().get('materials').list.find((x) => x.id === mid); return m && m.raw && (m.mime === 'application/pdf' || /^image\//.test(m.mime)) ? { mime: m.mime, base64: m.raw } : null; },
     'own.original': () => {
       const d = store().get('design');
       const m = d.own && store().get('materials').list.find((x) => x.id === d.own.from.id);
