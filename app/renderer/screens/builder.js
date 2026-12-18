@@ -501,10 +501,10 @@ ${section('How Margo works for you', [
 async function vaultScreen(box, ui) {
   const p = await call('profile.get');
   const tips = await call('profile.strengthenList').catch(() => []);
-  const checks = await call('profile.checks').catch(() => []);
+  const checks = []; // "A few more checks" is gone: duplicates are merged for them instead.
   const conflicts = p.conflicts.filter((c) => c.chosen == null);
   const under = p.underselling.filter((u) => u.status === 'pending');
-  const open = tips.filter((t) => t.status === 'pending');
+  const open = tips.filter((t) => t.status === 'pending' || t.status === 'kept');
   const WHY = { scale: 'Add the scale', speed: 'Say how much faster', outcome: 'Show what changed', scope: 'Show the size of it', specifics: 'Name the work', role: 'Make your part clear' };
   const done = tips.filter((t) => t.status === 'done');
   const files = Object.fromEntries(((await call('builder.status').catch(() => ({}))).materials || []).map((m) => [m.id, m.name]));
@@ -515,9 +515,10 @@ ${conflicts.length ? `<section class="card stack"><h2>Which is right?</h2><p cla
 ${conflicts.map((k) => `<div class="stack-s" data-conflict="${k.id}"><b>${esc(k.label)}</b><div class="row">${k.options.map((o, i) => radio(k.id, o.value, o.value, i === 0)).join('')}<label class="radio"><input type="radio" name="${k.id}" value="__other">Something else</label><input type="text" class="hidden" placeholder="Type it" style="width:200px"><button class="btn small secondary" data-act="settle" data-id="${k.id}">Save</button></div></div>`).join('')}</section>` : ''}
 ${under.length ? `<section class="card stack"><h2>Is this true?</h2><p class="small muted">We found these in your reviews and other files, not your resumes. Add the ones that are true.</p>
 ${under.map((u) => `<div class="stack-s" data-under="${u.id}"><div>${esc(u.text)}</div><div class="small muted">Found in ${esc(src(u.source))}${u.company ? ` · ${esc(u.company)}` : ''}</div><textarea class="hidden u-edit" style="min-height:60px">${esc(u.text)}</textarea><div class="row"><button class="btn small secondary" data-act="under" data-id="${u.id}" data-d="added">Yes, add it</button><button class="btn small" data-act="underedit" data-id="${u.id}">Not quite, let me fix it</button><button class="btn small" data-act="under" data-id="${u.id}" data-d="no">No</button></div></div>`).join('')}</section>` : ''}
-${open.length || done.length ? `<section class="card stack"><h2>Room to strengthen</h2><p class="small muted">One fact only you know makes these land. Answer in a few words, a rough number is fine, and we’ll rewrite the line from your answer. We never guess a number.</p>
-${open.map((t) => `<div class="stack-s strengthen" data-tip="${t.id}"><div class="row">${tag(WHY[t.why] || 'Make it specific', 'info')}<span class="small muted">${esc(t.role)}</span></div><div class="tip-line">${esc(t.text)}</div><label class="field">${esc(t.question)}<input type="text" class="t-answer" placeholder="Your answer"></label><div class="row"><button class="btn small secondary" data-act="tip" data-id="${t.id}" data-busy="Rewriting…">Update the line</button><button class="btn small" data-act="tipskip" data-id="${t.id}">Leave it as is</button></div></div>`).join('')}
-${done.map((t) => `<div class="stack-s" data-tip="${t.id}">${tag('Updated', 'good')}<div>${esc(t.text)}</div><div class="row"><button class="btn small" data-act="tipundo" data-id="${t.id}">Undo</button></div></div>`).join('')}</section>` : ''}
+${tips.some((t) => t.status !== 'skipped') ? `<section class="card stack"><h2>Room to strengthen</h2><p class="small muted">One fact only you know makes these land. Answer in a few words, a rough number is fine, and we’ll rewrite the line from your answer. We never guess a number.</p>
+${tips.filter((t) => t.status !== 'skipped').map((t) => t.status === 'done' ? `<div class="stack-s strengthen done" data-tip="${t.id}"><div class="small muted"><b>Updated</b> · ${esc(t.role)}</div>${t.before ? `<div class="tip-before"><span class="tiny muted">Before</span><div>${esc(t.before)}</div></div>` : ''}<div class="tip-after"><span class="tiny">New line</span><div>${esc(t.text)}</div></div><div class="small muted">You said: ${esc(t.answer || '')}</div><div class="row"><button class="btn small" data-act="tipundo" data-id="${t.id}">Undo</button></div></div>`
+  : `<div class="stack-s strengthen" data-tip="${t.id}"><div class="small muted">${esc(t.role)}</div><div class="tip-line">${esc(t.text)}</div><div class="small"><b>${esc(t.question)}</b></div>${(t.fields || []).length > 1 ? `<div class="tip-fields">${t.fields.map((f) => `<label class="field"><span class="small">${esc(f)}</span><input type="text" class="t-answer" data-label="${esc(f)}"></label>`).join('')}</div>` : '<input type="text" class="t-answer" placeholder="Your answer" aria-label="Your answer">'}${t.status === 'kept' ? '<div class="small muted">That answer didn’t add a new fact we could use. Try a number or a few more words.</div>' : ''}<div class="row"><button class="btn small secondary" data-act="tip" data-id="${t.id}" data-busy="Rewriting…">Update the line</button><button class="btn small" data-act="tipskip" data-id="${t.id}">Leave it as is</button></div></div>`).join('')}
+</section>` : ''}
 ${checks.length ? `<section class="card stack"><h2>A few more checks</h2>
 ${checks.map((k) => `<div class="stack-s" data-check="${esc(k.id)}"><div>${esc(k.text)}</div>
 ${k.kind === 'thin' ? `<textarea class="hidden c-text" style="min-height:60px" placeholder="Something you did there, and what happened. Real numbers only."></textarea>` : ''}
@@ -543,7 +544,7 @@ ${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="
     },
     under: async (b) => { const ed = box.querySelector(`[data-under="${b.dataset.id}"] .u-edit`); await call('profile.undersell', { itemId: b.dataset.id, decision: b.dataset.d, text: ed && !ed.classList.contains('hidden') ? ed.value : undefined }); again(); },
     underedit: (b) => { const row = box.querySelector(`[data-under="${b.dataset.id}"]`); row.querySelector('.u-edit').classList.remove('hidden'); row.querySelector('.u-edit').focus(); b.remove(); },
-    tip: (b) => act(b, async () => { const ans = box.querySelector(`[data-tip="${b.dataset.id}"] .t-answer`).value; const r = await call('profile.answerStrengthen', { id: b.dataset.id, answer: ans }); if (!r.changed) toast('We kept the line as it was. Your answer didn’t add a new fact we could use.'); again(); }),
+    tip: (b) => act(b, async () => { const ins = [...box.querySelectorAll(`[data-tip="${b.dataset.id}"] .t-answer`)]; const ans = ins.length > 1 ? ins.filter((x) => x.value.trim()).map((x) => `${x.dataset.label}: ${x.value.trim()}`).join('; ') : ins[0].value; await call('profile.answerStrengthen', { id: b.dataset.id, answer: ans }); again(); }),
     tipskip: async (b) => { await call('profile.skipStrengthen', { id: b.dataset.id }); again(); },
     tipundo: async (b) => { await call('profile.undoStrengthen', { id: b.dataset.id }); again(); },
     delbullet: async (b) => { await call('profile.removeBullet', { bulletId: b.dataset.id }); again(); },

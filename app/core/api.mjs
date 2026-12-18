@@ -62,6 +62,14 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
   function absorbResumeLines(p) {
     const own = new Set(store().get('materials').list.filter((m) => ['resume', 'linkedin'].includes(m.kind)).map((m) => m.id));
     for (const u of p.underselling || []) if (u.status === 'pending' && own.has(u.source)) { try { decideUnderselling(p, u.id, 'added'); } catch { /* no role yet */ } }
+    // The same line twice at one company is our mistake, not theirs: keep the first, merge where it came from.
+    const same = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const seenAt = new Map();
+    for (const r of p.roles || []) {
+      const co = same(r.company); if (!seenAt.has(co)) seenAt.set(co, new Map());
+      const seen = seenAt.get(co);
+      r.bullets = (r.bullets || []).filter((b) => { const k = same(b.text); const first = seen.get(k); if (!first) { seen.set(k, b); return true; } first.sources = [...new Set([...(first.sources || []), ...(b.sources || [])])]; first.confirmed ||= b.confirmed; return false; });
+    }
     return p;
   }
   async function once(key, fn) { if (busy.has(key)) return busy.get(key); const p = fn().finally(() => busy.delete(key)); busy.set(key, p); return p; }

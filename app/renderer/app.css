@@ -756,3 +756,13 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .file-note { font-size: 13px; color: var(--ink-muted); }
 .file-x { background: none; border: 0; color: var(--ink-muted); font-size: 24px; line-height: 1; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; flex: none; }
 .file-x:hover { color: var(--ink); background: var(--quiet-fill); }
+
+/* Room to strengthen: the new line stays where it was, with what it replaced */
+.tip-before { color: var(--ink-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.tip-before .tiny { text-decoration: none; display: block; }
+.tip-after { border-left: 3px solid var(--plum-night); padding-left: 12px; }
+.tip-after .tiny { display: block; font-weight: 600; }
+.tip-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+/* the vault's cream cards use the dark buttons, like the sign-in screen */
+#vault .btn.secondary, #vault .btn.primary { background: var(--plum-night); color: var(--lime); border-color: var(--plum-night); }
+#vault .btn.secondary:hover, #vault .btn.primary:hover { background: var(--lime); color: var(--plum-night); border-color: var(--plum-night); }

@@ -103,13 +103,14 @@ Read every line. Pick up to 10 that would be clearly stronger with ONE fact only
 - specifics: a vague verb or object ("optimized workflows", "improved processes" → which work, what exactly)
 - role: unclear whether they led, owned or helped
 Write one short question per line, in plain words, as "you", that names their actual thing (not "this task"). Make it easy to answer from memory: invite a rough number ("about how many", "roughly what percent", "from what to what") or a few words. Never suggest, guess or hint at a number. Skip lines that are already specific and measurable.
-Shape: {"items":[{"bulletId":string,"question":string,"why":"scale"|"speed"|"outcome"|"scope"|"specifics"|"role"}]}`;
+If answering takes more than one fact (for example how many pages AND how often, or from what time to what time), add "fields": 2 or 3 short labels, one per fact, like ["Pages published", "How often"] or ["Before", "After"]. Otherwise leave "fields" out.
+Shape: {"items":[{"bulletId":string,"question":string,"why":"scale"|"speed"|"outcome"|"scope"|"specifics"|"role","fields"?:[string]}]}`;
   const content = roles.map((r) => `${r.title} at ${r.company}\n${r.bullets.map((b) => `[${b.id}] ${b.text}`).join('\n')}`).join('\n\n');
   const out = await claude.json({ system, content, maxTokens: 2500 });
   const ids = new Set(roles.flatMap((r) => r.bullets.map((b) => b.id)));
   const WHY = ['scale', 'speed', 'outcome', 'scope', 'specifics', 'role'];
   return (out.items || []).filter((x) => x && ids.has(x.bulletId) && x.question).slice(0, 10)
-    .map((x) => ({ bulletId: x.bulletId, question: String(x.question).slice(0, 200), why: WHY.includes(x.why) ? x.why : 'specifics' }));
+    .map((x) => ({ bulletId: x.bulletId, question: String(x.question).slice(0, 200), why: WHY.includes(x.why) ? x.why : 'specifics', fields: Array.isArray(x.fields) ? x.fields.map((f) => String(f).slice(0, 40)).filter(Boolean).slice(0, 3) : [] }));
 }
 
 const numbersIn = (t) => (String(t).match(/\d[\d,.]*/g) || []).map((n) => n.replace(/[,.]+$/, '').replace(/,/g, ''));
