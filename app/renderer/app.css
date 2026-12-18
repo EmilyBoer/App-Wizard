@@ -778,3 +778,7 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .alt-titles { display: grid; gap: 8px; }
 .alt-title { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--mist); font-size: 14px; }
 .alt-title .file-x { width: 32px; height: 32px; font-size: 20px; }
+
+.pick-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pick-row:last-child { border-bottom: 0; }
+.pick-row input { flex: 1 1 200px; }
