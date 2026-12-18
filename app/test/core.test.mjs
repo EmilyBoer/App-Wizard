@@ -58,9 +58,8 @@ test('profile: conflicts, underselling, settled choices survive a rebuild', asyn
   let p = await api.call('profile.get');
   assert.equal(p.roles.length, 2);
   assert.equal(p.conflicts.length, 1);
-  assert.equal(p.underselling[0].status, 'pending');
+  assert.equal(p.underselling[0].status, 'added', 'a line from their own LinkedIn goes straight into the vault');
   await api.call('profile.settle', { conflictId: p.conflicts[0].id, value: '2021-01' });
-  await api.call('profile.undersell', { itemId: p.underselling[0].id, decision: 'added' });
   p = await api.call('profile.get');
   assert.equal(p.roles[0].start, '2021-01');
   assert.ok(p.roles[0].bullets.some((b) => /Trained 12/.test(b.text)));

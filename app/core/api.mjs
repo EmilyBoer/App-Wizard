@@ -58,6 +58,12 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
   const jobById = (jid) => { const j = store().get('jobs').list.find((x) => x.id === jid); if (!j) throw new UserError('That job is no longer in your list.'); return j; };
   const saveJob = (job) => store().update('jobs', (js) => { const i = js.list.findIndex((x) => x.id === job.id); if (i >= 0) js.list[i] = job; else js.list.unshift(job); });
   const progress = (task, text) => onEvent({ type: 'progress', task, text });
+  // Lines from their own resumes or LinkedIn go straight into the vault; only lines from reviews and other files are asked about.
+  function absorbResumeLines(p) {
+    const own = new Set(store().get('materials').list.filter((m) => ['resume', 'linkedin'].includes(m.kind)).map((m) => m.id));
+    for (const u of p.underselling || []) if (u.status === 'pending' && own.has(u.source)) { try { decideUnderselling(p, u.id, 'added'); } catch { /* no role yet */ } }
+    return p;
+  }
   async function once(key, fn) { if (busy.has(key)) return busy.get(key); const p = fn().finally(() => busy.delete(key)); busy.set(key, p); return p; }
 
   const methods = {
@@ -234,7 +240,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (!mats.some((m) => ['resume', 'linkedin'].includes(m.kind))) throw new UserError('Add at least one resume or your LinkedIn first.');
       progress('profile', 'Putting your work history together…');
       const draft = await ai.buildProfile(claude(), mats, store().get('profile'));
-      const merged = mergeProfile(store().get('profile'), draft);
+      const merged = absorbResumeLines(mergeProfile(store().get('profile'), draft));
       store().set('profile', merged);
       // First build: write their summary from this history, in their voice. They can edit it in Your information.
       if (!merged.summary && merged.roles.length) { try { await methods['profile.writeSummary']({ replace: false }); } catch { /* they can write one later */ } }
@@ -289,6 +295,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     }),
     'builder.vault': async () => {
       await methods['builder.prepareProfile']();
+      store().update('profile', (p) => { absorbResumeLines(p); });
       if (!methods['builder.status']().profileBuilt && methods['builder.status']().hasResume) await methods['builder.buildProfile']();
       if (claudeReady()) { try { await methods['profile.strengthen'](); } catch { /* questions are a bonus; the vault still shows */ } }
       return methods['builder.status']();

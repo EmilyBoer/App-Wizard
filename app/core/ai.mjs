@@ -57,7 +57,8 @@ Rules:
 - Each source is labeled with an id like [m_ab12]. Every role, bullet and skill lists the ids it came from in "sources".
 - Merge the same role found in several files into one. Keep the clearest wording of each bullet; merge near-duplicates.
 - When files disagree about a fact (start/end date, title, company name), add a "conflict" with each version and its source. Use the resume's version in the role for now.
-- A result or accomplishment that appears in a review, LinkedIn, an older resume or portfolio but NOT in the newest resume goes in "underselling" (one sentence, their words, with source). Do not also put it in the role's bullets.
+- Keep EVERY bullet from EVERY resume and the LinkedIn profile in the role's bullets, old versions included: this is their bullet vault, and different jobs will use different lines. Only merge true near-duplicates (same result, same facts).
+- A result that appears only in a performance review, portfolio, case study or other file that isn't a resume or LinkedIn goes in "underselling" (one sentence, their words, with source), so they can confirm it. Do not also put it in the role's bullets.
 - Dates as "YYYY-MM" or "YYYY"; end "present" if current.
 Shape: {
  "contact": {"name","email","phone","location","linkedin","website"},
