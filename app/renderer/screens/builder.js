@@ -65,7 +65,7 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       call('builder.prepareProfile').catch(() => {});
     } },
 
-  { id: 'found', enter: () => call('builder.vault'), ask: 'Let’s build your bullet vault.', help: 'We turned all your resumes into one work history: your bullet vault. For every job, we pull the lines that match what it asks for, so each one should be true, specific and as strong as it can be. Let’s sharpen them together and fill in what’s missing.',
+  { id: 'found', enter: () => call('builder.vault'), ask: 'Let’s build your bullet vault.', help: 'We’ve combined every line from your resumes into one vault, sorted under each job. For each job you apply to, we pull the lines that match what it asks for. Before we finish your vault, clear up anything your files disagree on, and sharpen any line that’s missing a detail.',
     body: () => `<div id="vault" class="stack">${working('Opening your vault…')}</div>`,
     mount(el, st, ui) { vaultScreen(el.querySelector('#vault'), ui); },
     async next(el) {
