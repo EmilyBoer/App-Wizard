@@ -721,3 +721,9 @@ details[open] > summary { margin-bottom: var(--s3); }
 /* Welcome: its Next button is pink */
 .welcome-next.btn.primary { background: var(--pink); border-color: var(--pink); color: var(--plum-night); }
 .welcome-next.btn.primary:hover { background: var(--plum-night); color: var(--pink); border-color: var(--pink); }
+
+/* Sign-in form (on cream): dark buttons by default, filling with their color on hover (Emily, Dec 17) */
+.login .form .btn.primary { background: var(--plum-night); color: var(--lime); border-color: var(--plum-night); }
+.login .form .btn.primary:hover { background: var(--lime); color: var(--plum-night); border-color: var(--plum-night); }
+.login .form .btn.secondary { background: var(--plum-night); color: var(--pink); border-color: var(--plum-night); }
+.login .form .btn.secondary:hover { background: var(--pink); color: var(--plum-night); border-color: var(--plum-night); }

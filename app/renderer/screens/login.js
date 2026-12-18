@@ -40,7 +40,7 @@ export async function render(root, _params, app) {
 
   const fields = () => {
     if (mode === 'sent' || mode === 'listed') return '';
-    if (mode === 'waitlist') return '<label class="field">Your name<input type="text" name="name" autocomplete="name"></label><label class="field">Email<input type="email" name="email" autocomplete="email" required></label><label class="field">What kind of job are you looking for? <span class="muted" style="font-weight:400">(optional)</span><input type="text" name="note"></label>';
+    if (mode === 'waitlist') return '<label class="field">Your name<input type="text" name="name" autocomplete="name"></label><label class="field">Email<input type="email" name="email" autocomplete="email" required></label>';
     if (mode === 'forgot') return '<label class="field">Email<input type="email" name="email" autocomplete="email" required></label>';
     if (mode === 'reset') return '<label class="field">New password<input type="password" name="password" autocomplete="new-password" required minlength="8"><span class="tiny muted" style="font-weight:400">At least 8 characters.</span></label>';
     return `${mode === 'create' ? '<label class="field">Your name<input type="text" name="name" autocomplete="name" required></label>' : ''}
