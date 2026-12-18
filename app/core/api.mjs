@@ -10,7 +10,7 @@ import { makeMailer, MAIL } from './mail.mjs';
 import * as ai from './ai.mjs';
 import { prepareFile, fontInfo, mimeFor } from './files.mjs';
 import { pdfFonts, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
-import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks } from './profile.mjs';
+import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts } from './profile.mjs';
 import { rankJobs, parsePay, payLabel, bucket, EMPLOYER_TYPES, WORK_TYPES } from './match.mjs';
 import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, mergeRules, learningSummary } from './learn.mjs';
 import { addToTracker, setStatus, findDuplicate, dueFollowUps, toCsv, STATUSES, STATUS_LABEL } from './tracker.mjs';
@@ -228,7 +228,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'materials.remove': ({ id: mid }) => { store().update('materials', (m) => { m.list = m.list.filter((x) => x.id !== mid); }); store().update('want', (w) => { w.examples = w.examples.filter((x) => x.from !== mid); }); return true; },
 
     // ----- profile -----
-    'profile.get': () => ({ ...store().get('profile'), years: yearsOfExperience(store().get('profile')) }),
+    'profile.get': () => { const p = store().get('profile'); return { ...p, conflicts: cleanConflicts(p.conflicts), years: yearsOfExperience(p) }; },
     'profile.build': () => once('profile.build', async () => {
       const mats = store().get('materials').list;
       if (!mats.some((m) => ['resume', 'linkedin'].includes(m.kind))) throw new UserError('Add at least one resume or your LinkedIn first.');

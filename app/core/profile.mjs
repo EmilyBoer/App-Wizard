@@ -41,7 +41,7 @@ export function mergeProfile(saved, draft) {
   const settled = new Set((saved.conflicts || []).filter((c) => c.chosen != null).map(conflictKey));
   out.conflicts = [
     ...(saved.conflicts || []).filter((c) => c.chosen != null),
-    ...(draft.conflicts || []).filter((c) => !settled.has(conflictKey(c)) && (c.options || []).length > 1).map((c) => ({ id: id('k_'), ...c, chosen: null })),
+    ...cleanConflicts(draft.conflicts).filter((c) => !settled.has(conflictKey(c))).map((c) => ({ id: id('k_'), ...c, chosen: null })),
   ];
   const decided = saved.underselling || [];
   out.underselling = [...decided];
@@ -88,7 +88,7 @@ export function addBullet(profile, company, text, source = 'you') {
 }
 
 export function pendingCount(profile) {
-  return (profile.conflicts || []).filter((c) => c.chosen == null).length + (profile.underselling || []).filter((u) => u.status === 'pending').length;
+  return cleanConflicts(profile.conflicts).filter((c) => c.chosen == null).length + (profile.underselling || []).filter((u) => u.status === 'pending').length;
 }
 
 function conflictKey(c) { return key(c.company) + '|' + c.field; }
@@ -135,4 +135,14 @@ export function vaultChecks(profile, dismissed = []) {
     else seen.push({ r, b });
   }
   return out.filter((c) => !dismissed.includes(c.id));
+}
+
+/** One choice per different answer: "Front-End Engineer" and "Frontend engineer" are the same, so they show once. A question left with one answer isn't a question. */
+const sameKey = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export function cleanConflicts(list) {
+  return (list || []).map((c) => {
+    const seen = new Set();
+    const options = (c.options || []).filter((o) => { const k = sameKey(o.value); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+    return { ...c, options };
+  }).filter((c) => c.chosen != null || c.options.length > 1);
 }
