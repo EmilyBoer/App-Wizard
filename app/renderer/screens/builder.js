@@ -11,8 +11,13 @@ const RATE_TARGET = 10;
 // Each question: id, ask (the headline), help, when(st) to include it, body(st, ui), mount(el, st, ui), next(el, st) → false to stay, skip text.
 const Q = [
   { id: 'welcome', ask: 'Let’s get you started.', help: 'We’re about to learn your whole career and your writing style. It takes about 15 minutes, and it goes faster with everything in one place. Here’s what to gather, now or as you go.', cta: 'Next',
-    body: () => `<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`,
+    body: () => `<section class="card tight stack claude-help"><b>Use Claude with Gmail or Google Drive?</b><p class="small">Copy our prompt, paste it into Claude, and it will find your resumes, cover letters, writing and LinkedIn link for you. Then download what it finds and add it here.</p><div class="row"><button type="button" class="btn secondary" data-copyprompt>Copy the prompt</button><span class="tiny muted" data-copied></span></div></section>
+<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`,
     mount(el) {
+      el.querySelector('[data-copyprompt]').onclick = async () => {
+        try { await navigator.clipboard.writeText(GATHER_PROMPT); el.querySelector('[data-copied]').textContent = 'Copied. Paste it into Claude.'; }
+        catch { el.querySelector('[data-copied]').textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
+      };
       // The heading and intro fade in word by word (still for anyone who prefers less motion).
       document.querySelectorAll('#screen h1, #screen h1 + p').forEach((n, k) => {
         if (n.dataset.faded) return; n.dataset.faded = '1';
@@ -298,9 +303,9 @@ export async function render(root, params, app) {
 <div><h1 style="margin-top:24px">${typeof q.ask === 'function' ? q.ask(st) : q.ask}</h1><p class="muted" style="font-size:18px;line-height:28px">${typeof q.help === 'function' ? q.help(st) : q.help}</p></div>
 <div id="qbody" class="stack"></div>
 <div class="foot" id="qfoot"></div>
-${dev && !back ? `<div class="dev-skip"><span class="tiny muted">Developer:</span>
+${dev && !back ? `<div class="dev-skip">
   ${idx > 0 ? '<button type="button" class="btn link small" data-devprev>Back</button>' : ''}
-  <button type="button" class="btn link small" data-devnext>Skip this question</button>
+  <button type="button" class="btn link small" data-devnext>Dev skip</button>
   <label class="tiny muted dev-jump">Jump to <select data-devjump>${list.map((x, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${i + 1}. ${esc(String(typeof x.ask === 'function' ? x.ask(st) : x.ask).replace(/<[^>]+>/g, '').slice(0, 48))}</option>`).join('')}</select></label>
   <button type="button" class="btn link small" data-devall>Skip the rest of setup</button></div>` : ''}</div>`;
     root.querySelector('[data-devprev]')?.addEventListener('click', () => { dirty = false; go(idx - 1); });
@@ -544,6 +549,9 @@ ${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="
     addrole: () => modal(`<h2>Add a job</h2><div class="grid"><label class="field">Title<input type="text" id="rt"></label><label class="field">Company<input type="text" id="rc"></label><label class="field">Start (YYYY-MM)<input type="text" id="rs" placeholder="2020-04"></label><label class="field">End (YYYY-MM)<input type="text" id="re" placeholder="2021-01"></label></div><div class="row"><button class="btn primary" id="radd">Add it</button><button class="btn" data-close>Cancel</button></div>`, { onMount: (m, close) => { m.querySelector('#radd').onclick = async () => { try { await call('profile.addRole', { title: m.querySelector('#rt').value, company: m.querySelector('#rc').value, start: m.querySelector('#rs').value, end: m.querySelector('#re').value, bullets: [] }); close(); again(); } catch (e) { toast(e.message, true); } }; } }),
   });
 }
+
+// The prompt people paste into Claude (with Gmail or Google Drive connected) to gather their files.
+const GATHER_PROMPT = "I'm setting up Margo, an app that helps me job hunt. Please search my Gmail and Google Drive and find everything below. For each item, give me the file name, the date, and a link so I can download it. Group them under these headings, newest first, and don't change, summarize or rewrite anything.\n\n1. Resumes: every resume or CV I've made or sent in roughly the last 10 years, including old versions and ones tailored to a specific job. Look for attachments and documents with \"resume\", \"CV\" or my name in the title.\n2. Cover letters: every cover letter I've written or sent, including ones pasted into the body of an email.\n3. My own writing: 3 to 5 longer things I wrote myself in a normal, natural voice, like a long email to a friend or coworker, a post, a bio or a project write-up. Skip anything written by someone else or by AI.\n4. Job postings: job descriptions I saved or was sent, and any jobs I applied to or interviewed for, with the company and the date.\n5. LinkedIn: my LinkedIn profile link (linkedin.com/in/…), if it appears anywhere, such as an email signature or a LinkedIn notification.\n\nAt the end, list anything you couldn't open. Don't send, share, delete or move anything.";
 
 let fitExtra = 0;
 let writingExtra = 0;
