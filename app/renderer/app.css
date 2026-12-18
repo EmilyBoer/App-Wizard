@@ -710,4 +710,6 @@ details[open] > summary { margin-bottom: var(--s3); }
 @media (prefers-reduced-motion: reduce) { .fade-word { opacity: 1; animation: none; } }
 .gather { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
 .gather li { display: grid; gap: 2px; padding-left: 28px; position: relative; }
-.gather li::before { content: "✦"; position: absolute; left: 0; top: 0; color: var(--pink); }
+.gather li::before { content: "✦"; position: absolute; left: 0; top: 0; color: var(--lime); }
+.gather b { color: var(--pink); font-size: 17px; }
+.gather span { color: var(--mist); }

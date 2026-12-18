@@ -10,10 +10,8 @@ const RATE_TARGET = 10;
 
 // Each question: id, ask (the headline), help, when(st) to include it, body(st, ui), mount(el, st, ui), next(el, st) → false to stay, skip text.
 const Q = [
-  { id: 'welcome', ask: 'Let’s get you started.', help: 'We’re about to learn your whole career, so everything we write sounds like you and stays true. It takes about 15 minutes, and it goes faster with everything in one place.', cta: 'I’ve got them, let’s go', skip: 'I’ll gather as I go',
-    body: () => `<section class="card stack welcome-list"><h3>Take a minute to gather these</h3><p class="small muted">Check your email and the files on your computer.</p>
-<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span class="small muted">${d}</span></li>`).join('')}</ul>
-<p class="small">Gather them now or as you go. Either way works.</p></section>`,
+  { id: 'welcome', ask: 'Let’s get you started.', help: 'We’re about to learn your whole career and your writing style. It takes about 15 minutes, and it goes faster with everything in one place. Here’s what to gather, now or as you go.', cta: 'Next',
+    body: () => `<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`,
     mount(el) {
       // The heading and intro fade in word by word (still for anyone who prefers less motion).
       document.querySelectorAll('#screen h1, #screen h1 + p').forEach((n, k) => {
