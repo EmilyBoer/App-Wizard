@@ -770,7 +770,9 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 /* every fold-out in the vault shows a triangle that turns when it opens */
 #vault details > summary { list-style: none; }
 #vault details > summary::-webkit-details-marker { display: none; }
-#vault details > summary::before { content: "▸"; display: inline-block; width: 1em; margin-right: 6px; color: var(--ink-muted); transition: transform .15s; flex: none; }
+#vault details > summary { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: -10px -12px; border-radius: var(--r-sm); }
+#vault details > summary:hover { background: var(--quiet-fill); }
+#vault details > summary::before { content: "›"; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--plum-night); color: var(--lime); font-size: 22px; font-weight: 700; line-height: 1; padding-bottom: 2px; transition: transform .15s; flex: none; }
 #vault details[open] > summary::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { #vault details > summary::before { transition: none; } }
 
