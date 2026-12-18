@@ -58,10 +58,9 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
   const jobById = (jid) => { const j = store().get('jobs').list.find((x) => x.id === jid); if (!j) throw new UserError('That job is no longer in your list.'); return j; };
   const saveJob = (job) => store().update('jobs', (js) => { const i = js.list.findIndex((x) => x.id === job.id); if (i >= 0) js.list[i] = job; else js.list.unshift(job); });
   const progress = (task, text) => onEvent({ type: 'progress', task, text });
-  // Lines from their own resumes or LinkedIn go straight into the vault; only lines from reviews and other files are asked about.
+  // Every line from every file goes straight into the vault. We don't ask them to confirm their own files.
   function absorbResumeLines(p) {
-    const own = new Set(store().get('materials').list.filter((m) => ['resume', 'linkedin'].includes(m.kind)).map((m) => m.id));
-    for (const u of p.underselling || []) if (u.status === 'pending' && own.has(u.source)) { try { decideUnderselling(p, u.id, 'added'); } catch { /* no role yet */ } }
+    for (const u of p.underselling || []) if (u.status === 'pending') { try { decideUnderselling(p, u.id, 'added'); } catch { /* no role yet */ } }
     // The same line twice at one company is our mistake, not theirs: keep the first, merge where it came from.
     const same = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const seenAt = new Map();
