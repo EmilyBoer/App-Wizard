@@ -82,7 +82,7 @@ Shape: {
 export function slimProfile(p) {
   return {
     contact: p.contact, summary: p.summary,
-    roles: (p.roles || []).map((r) => ({ id: r.id, company: r.company, title: r.title, ...(r.altTitles?.length ? { altTitles: r.altTitles } : {}), start: r.start, end: r.end, location: r.location, bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })) })),
+    roles: (p.roles || []).map((r) => { const ok = [r.title, ...(r.altTitles || [])].filter((t) => !(r.titlesOff || []).includes(t)); return ({ id: r.id, company: r.company, title: ok[0] || r.title, ...(ok.length > 1 ? { altTitles: ok.slice(1) } : {}), start: r.start, end: r.end, location: r.location, bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })) }); }),
     education: p.education, certifications: p.certifications, skills: (p.skills || []).map((s) => s.name),
   };
 }
@@ -254,8 +254,8 @@ export function verifyResume(draft, profile, voice = {}) {
       text = text.replace(/\s*[—–]\s*/g, ', ');
       bullets.push({ from: b.from, root, text, relevance: Number(b.relevance) || 3 });
     }
-    const okTitles = [role.title, ...(role.altTitles || [])];
-    const title = okTitles.find((t) => t && t === String(r.title || '').trim()) || role.title;
+    const okTitles = [role.title, ...(role.altTitles || [])].filter((t) => !(role.titlesOff || []).includes(t));
+    const title = okTitles.find((t) => t && t === String(r.title || '').trim()) || okTitles[0] || role.title;
     outRoles.push({ roleId: role.id, company: role.company, title, start: role.start, end: role.end, location: role.location, bullets });
   }
   // keep the person's role order (most recent first)
