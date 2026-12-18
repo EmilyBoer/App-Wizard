@@ -19,6 +19,7 @@ export function mergeProfile(saved, draft) {
     const old = savedRoles.find((s) => key(s.company) === key(r.company) && (key(s.title) === key(r.title) || s.start === r.start));
     const role = old ? { ...old } : { id: id('r_'), company: r.company, title: r.title, start: r.start, end: r.end, location: r.location || '', bullets: [], sources: [] };
     if (!old || !old.locked) Object.assign(role, { start: old?.settled?.start ?? r.start, end: old?.settled?.end ?? r.end, title: old?.settled?.title ?? r.title });
+    addAltTitles(role, [...(r.altTitles || []), r.title]);
     role.sources = [...new Set([...(role.sources || []), ...(r.sources || [])])];
     const bullets = [...(role.bullets || [])];
     for (const b of r.bullets || []) {
@@ -145,4 +146,12 @@ export function cleanConflicts(list) {
     const options = (c.options || []).filter((o) => { const k = sameKey(o.value); if (!k || seen.has(k)) return false; seen.add(k); return true; });
     return { ...c, options };
   }).filter((c) => c.chosen != null || c.options.length > 1);
+}
+
+/** Other titles someone has used for a job: kept, never the same as the main title, never repeated. */
+export function addAltTitles(role, titles) {
+  const have = new Set([role.title, ...(role.altTitles || [])].map(sameKey));
+  role.altTitles = [...(role.altTitles || [])];
+  for (const t of titles || []) { const v = String(t || '').trim().slice(0, 120); if (v && !have.has(sameKey(v))) { role.altTitles.push(v); have.add(sameKey(v)); } }
+  return role;
 }

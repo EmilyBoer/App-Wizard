@@ -773,3 +773,8 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 #vault details > summary::before { content: "▸"; display: inline-block; width: 1em; margin-right: 6px; color: var(--ink-muted); transition: transform .15s; flex: none; }
 #vault details[open] > summary::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { #vault details > summary::before { transition: none; } }
+
+/* other titles for one job */
+.alt-titles { display: grid; gap: 8px; }
+.alt-title { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--mist); font-size: 14px; }
+.alt-title .file-x { width: 32px; height: 32px; font-size: 20px; }

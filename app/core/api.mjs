@@ -10,7 +10,7 @@ import { makeMailer, MAIL } from './mail.mjs';
 import * as ai from './ai.mjs';
 import { prepareFile, fontInfo, mimeFor } from './files.mjs';
 import { pdfFonts, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
-import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts } from './profile.mjs';
+import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts, addAltTitles } from './profile.mjs';
 import { rankJobs, parsePay, payLabel, bucket, EMPLOYER_TYPES, WORK_TYPES } from './match.mjs';
 import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, mergeRules, learningSummary } from './learn.mjs';
 import { addToTracker, setStatus, findDuplicate, dueFollowUps, toCsv, STATUSES, STATUS_LABEL } from './tracker.mjs';
@@ -60,6 +60,11 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
   const progress = (task, text) => onEvent({ type: 'progress', task, text });
   // Every line from every file goes straight into the vault. We don't ask them to confirm their own files.
   function absorbResumeLines(p) {
+    // Different titles for one job aren't a question: keep them all, and each application uses the closest.
+    for (const c of p.conflicts || []) if (c.chosen == null && c.field === 'title') {
+      const role = (p.roles || []).find((r) => String(r.company).toLowerCase() === String(c.company || '').toLowerCase()) || (p.roles || []).find((r) => (c.options || []).some((o) => o.value === r.title));
+      if (role) { addAltTitles(role, (c.options || []).map((o) => o.value)); c.chosen = role.title; }
+    }
     for (const u of p.underselling || []) if (u.status === 'pending') { try { decideUnderselling(p, u.id, 'added'); } catch { /* no role yet */ } }
     // The same line twice at one company is our mistake, not theirs: keep the first, merge where it came from.
     const same = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -332,6 +337,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'profile.setSummary': ({ text }) => store().update('profile', (p) => { p.summary = text; p.summaryApproved = true; }),
     'profile.addRole': (r) => store().update('profile', (p) => { p.roles.unshift({ id: id('r_'), company: r.company, title: r.title, start: r.start, end: r.end || 'present', location: r.location || '', bullets: [], sources: ['you'], manual: true }); }),
     'profile.updateRole': ({ roleId, ...patch }) => store().update('profile', (p) => { const r = p.roles.find((x) => x.id === roleId); if (r) for (const k of ['company', 'title', 'start', 'end', 'location']) if (k in patch) { r[k] = patch[k]; r.settled = { ...(r.settled || {}), [k]: patch[k] }; } }),
+    'profile.setAltTitles': ({ roleId, titles }) => store().update('profile', (p) => { const r = p.roles.find((x) => x.id === roleId); if (!r) throw new UserError('That job was removed.'); r.altTitles = []; addAltTitles(r, titles); }),
     'profile.removeRole': ({ roleId }) => store().update('profile', (p) => { p.roles = p.roles.filter((r) => r.id !== roleId); }),
     'profile.addBullet': ({ company, text }) => { const p = store().get('profile'); const b = addBullet(p, company, text); store().set('profile', p); return b; },
     'profile.updateBullet': ({ bulletId, text }) => store().update('profile', (p) => { for (const r of p.roles) for (const b of r.bullets) if (b.id === bulletId) { b.text = text; b.confirmed = true; } }),

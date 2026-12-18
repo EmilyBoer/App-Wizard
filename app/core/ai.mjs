@@ -56,13 +56,14 @@ ${TRUTH}
 Rules:
 - Each source is labeled with an id like [m_ab12]. Every role, bullet and skill lists the ids it came from in "sources".
 - Merge the same role found in several files into one. Keep the clearest wording of each bullet; merge near-duplicates.
-- When files disagree about a fact (start/end date, title, company name), add a "conflict" with each version and its source. Use the resume's version in the role for now.
+- When files use different titles for the same job, keep the newest resume's title as "title" and list every other title from the files in "altTitles". Titles are never a conflict.
+- When files disagree about another fact (start/end date, company name), add a "conflict" with each version and its source. Use the resume's version in the role for now.
 - Keep EVERY result from EVERY file in the role's bullets: resumes old and new, LinkedIn, reviews, case studies, portfolios. This is their bullet vault, and different jobs will use different lines. Only merge true near-duplicates (same result, same facts). Leave "underselling" empty.
 - Dates as "YYYY-MM" or "YYYY"; end "present" if current.
 Shape: {
  "contact": {"name","email","phone","location","linkedin","website"},
  "summary": "2 sentences from their own materials, or empty",
- "roles": [{"company","title","start","end","location","sources":[],"bullets":[{"text","sources":[]}]}],
+ "roles": [{"company","title","altTitles":[],"start","end","location","sources":[],"bullets":[{"text","sources":[]}]}],
  "education": [{"school","degree","field","year","sources":[]}],
  "certifications": [{"name","year","sources":[]}],
  "skills": [{"name","sources":[]}],
@@ -81,7 +82,7 @@ Shape: {
 export function slimProfile(p) {
   return {
     contact: p.contact, summary: p.summary,
-    roles: (p.roles || []).map((r) => ({ id: r.id, company: r.company, title: r.title, start: r.start, end: r.end, location: r.location, bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })) })),
+    roles: (p.roles || []).map((r) => ({ id: r.id, company: r.company, title: r.title, ...(r.altTitles?.length ? { altTitles: r.altTitles } : {}), start: r.start, end: r.end, location: r.location, bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })) })),
     education: p.education, certifications: p.certifications, skills: (p.skills || []).map((s) => s.name),
   };
 }
@@ -206,13 +207,13 @@ ${TRUTH}
 ${STYLE}
 Rules:
 - Every bullet you write names the profile bullet it came from ("from"). Keep every number, name and tool exactly as in the source. Do not add numbers.
-- Job titles, company names and dates are copied exactly. Never change a title.
+- Company names and dates are copied exactly. For each role, "title" is the role's title or one of its altTitles, copied exactly: pick the one closest to this job. Never write any other title.
 - Lead each role with the bullets that matter most for this job. Use the job's words only where the source bullet supports them.
 - Include roles from the last ${limits.yearsBack} years. Current role: 3 to 6 bullets. Older roles: 1 to 4.
 - Summary: 2 sentences, built only from the profile.
 - Skills: up to 12, only from the profile's skills, most relevant first.
 - Follow the person's past edits (they show what they like).
-Shape: {"summary": string, "roles": [{"roleId": string, "bullets": [{"from": "bullet id", "text": string, "relevance": 1-5}]}], "skills": [string], "keywordsUsed": [string]}`;
+Shape: {"summary": string, "roles": [{"roleId": string, "title": string, "bullets": [{"from": "bullet id", "text": string, "relevance": 1-5}]}], "skills": [string], "keywordsUsed": [string]}`;
   const content = `Job: ${job.title} at ${job.company}
 ${String(job.description || '').slice(0, 8000)}
 Match notes: ${JSON.stringify(match || {})}
@@ -253,7 +254,9 @@ export function verifyResume(draft, profile, voice = {}) {
       text = text.replace(/\s*[—–]\s*/g, ', ');
       bullets.push({ from: b.from, root, text, relevance: Number(b.relevance) || 3 });
     }
-    outRoles.push({ roleId: role.id, company: role.company, title: role.title, start: role.start, end: role.end, location: role.location, bullets });
+    const okTitles = [role.title, ...(role.altTitles || [])];
+    const title = okTitles.find((t) => t && t === String(r.title || '').trim()) || role.title;
+    outRoles.push({ roleId: role.id, company: role.company, title, start: role.start, end: role.end, location: role.location, bullets });
   }
   // keep the person's role order (most recent first)
   const order = (profile.roles || []).map((r) => r.id);
