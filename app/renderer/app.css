@@ -714,10 +714,13 @@ details[open] > summary { margin-bottom: var(--s3); }
 .gather b { color: var(--paper-white); font-size: 17px; }
 .gather span { color: var(--mist); }
 /* Welcome: the Claude prompt box sits on plum, outlined, not a cream card */
-.claude-help.card { background: var(--paper-white); box-shadow: none; color: var(--plum-night); margin-top: var(--s5, 32px); }
-.claude-help .eyebrow { color: var(--plum); }
-.claude-help-title { font-size: 18px; }
-.claude-help .muted { color: var(--plum); }
+.claude-help.card { border: 2px dashed var(--mist); border-radius: var(--r-lg); padding: var(--s6); background: rgba(255,255,255,.07); box-shadow: none; color: var(--eggshell); align-items: center; text-align: center; margin-top: var(--s5, 32px); }
+.claude-help .eyebrow { color: var(--mist); }
+.claude-help-title { font-family: var(--display); font-size: 22px; font-weight: 700; color: var(--eggshell); }
+.claude-help p { max-width: 520px; color: var(--mist); margin: 0; }
+.claude-help p b { color: var(--eggshell); }
+.claude-help .row { justify-content: center; }
+.claude-help [data-copied] { color: var(--mist); }
 .claude-help .btn.secondary { background: var(--pink); color: var(--plum-night); border-color: var(--plum-night); }
 
 /* Welcome: its Next button is pink */
