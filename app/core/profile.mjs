@@ -42,7 +42,7 @@ export function mergeProfile(saved, draft) {
   const settled = new Set((saved.conflicts || []).filter((c) => c.chosen != null).map(conflictKey));
   out.conflicts = [
     ...(saved.conflicts || []).filter((c) => c.chosen != null),
-    ...cleanConflicts(draft.conflicts).filter((c) => !settled.has(conflictKey(c))).map((c) => ({ id: id('k_'), ...c, chosen: null })),
+    ...cleanConflicts(draft.conflicts).filter((c) => !settled.has(conflictKey(c))).map((c) => ({ ...c, id: (saved.conflicts || []).find((o) => o.chosen == null && conflictKey(o) === conflictKey(c))?.id || id('k_'), chosen: null })),
   ];
   const decided = saved.underselling || [];
   out.underselling = [...decided];
@@ -56,7 +56,7 @@ export function mergeProfile(saved, draft) {
 
 export function settleConflict(profile, conflictId, value) {
   const c = profile.conflicts.find((x) => x.id === conflictId);
-  if (!c) throw new Error('That question is already settled.');
+  if (!c) throw Object.assign(new Error('That question changed while you were looking. Refresh the page and pick again.'), { name: 'UserError' });
   c.chosen = value;
   const role = profile.roles.find((r) => key(r.company) === key(c.company));
   if (role && ['start', 'end', 'title', 'company'].includes(c.field)) {
@@ -154,4 +154,11 @@ export function addAltTitles(role, titles) {
   role.altTitles = [...(role.altTitles || [])];
   for (const t of titles || []) { const v = String(t || '').trim().slice(0, 120); if (v && !have.has(sameKey(v))) { role.altTitles.push(v); have.add(sameKey(v)); } }
   return role;
+}
+
+/** Open a settled question again, to change the answer. */
+export function reopenConflict(profile, conflictId) {
+  const c = profile.conflicts.find((x) => x.id === conflictId);
+  if (c) c.chosen = null;
+  return profile;
 }

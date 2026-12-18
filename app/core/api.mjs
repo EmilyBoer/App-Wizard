@@ -10,7 +10,7 @@ import { makeMailer, MAIL } from './mail.mjs';
 import * as ai from './ai.mjs';
 import { prepareFile, fontInfo, mimeFor } from './files.mjs';
 import { pdfFonts, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
-import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts, addAltTitles } from './profile.mjs';
+import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts, addAltTitles, reopenConflict } from './profile.mjs';
 import { rankJobs, parsePay, payLabel, bucket, EMPLOYER_TYPES, WORK_TYPES } from './match.mjs';
 import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, mergeRules, learningSummary } from './learn.mjs';
 import { addToTracker, setStatus, findDuplicate, dueFollowUps, toCsv, STATUSES, STATUS_LABEL } from './tracker.mjs';
@@ -339,6 +339,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'profile.addRole': (r) => store().update('profile', (p) => { p.roles.unshift({ id: id('r_'), company: r.company, title: r.title, start: r.start, end: r.end || 'present', location: r.location || '', bullets: [], sources: ['you'], manual: true }); }),
     'profile.updateRole': ({ roleId, ...patch }) => store().update('profile', (p) => { const r = p.roles.find((x) => x.id === roleId); if (r) for (const k of ['company', 'title', 'start', 'end', 'location']) if (k in patch) { r[k] = patch[k]; r.settled = { ...(r.settled || {}), [k]: patch[k] }; } }),
     'profile.setAltTitles': ({ roleId, titles }) => store().update('profile', (p) => { const r = p.roles.find((x) => x.id === roleId); if (!r) throw new UserError('That job was removed.'); r.altTitles = []; addAltTitles(r, titles); }),
+    'profile.reopenConflict': ({ conflictId }) => store().update('profile', (p) => { reopenConflict(p, conflictId); }),
     'profile.setTitlesOff': ({ roleId, titles }) => store().update('profile', (p) => { const r = p.roles.find((x) => x.id === roleId); if (!r) throw new UserError('That job was removed.'); r.titlesOff = (titles || []).map(String).slice(0, 20); }),
     'profile.removeRole': ({ roleId }) => store().update('profile', (p) => { p.roles = p.roles.filter((r) => r.id !== roleId); }),
     'profile.addBullet': ({ company, text }) => { const p = store().get('profile'); const b = addBullet(p, company, text); store().set('profile', p); return b; },
