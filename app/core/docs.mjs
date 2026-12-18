@@ -439,17 +439,38 @@ export function fillTemplate(tpl, data) {
     }
     return undefined;
   };
-  const render = (t, stack) => t
-    .replace(/\{\{([#^])\s*([\w.]+)\s*\}\}([\s\S]*?)\{\{\/\s*\2\s*\}\}/g, (_, type, key, inner) => {
-      const v = look(stack, key);
-      const empty = v == null || v === false || v === '' || (Array.isArray(v) && !v.length);
-      if (type === '^') return empty ? render(inner, stack) : '';
-      if (empty) return '';
-      if (Array.isArray(v)) return v.map((item) => render(inner, [item, ...stack])).join('');
-      return render(inner, typeof v === 'object' ? [v, ...stack] : stack);
-    })
-    .replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, key) => { const v = look(stack, key); return v == null || typeof v === 'object' ? '' : esc(v); });
-  return render(String(tpl || ''), [data]);
+  // Parse into a tree first, so a section can hold another section with the same name
+  // ({{#skills}} to hide an empty block, {{#skills}} again inside to repeat each skill).
+  const parse = (src) => {
+    const root = []; const stack = [{ key: null, kids: root }];
+    const re = /\{\{\{?\s*([#^/&]?)\s*([\w.]+)\s*\}?\}\}/g; let last = 0; let m;
+    while ((m = re.exec(src))) {
+      if (m.index > last) stack[stack.length - 1].kids.push(src.slice(last, m.index));
+      last = re.lastIndex;
+      const [, sigil, key] = m;
+      if (sigil === '#' || sigil === '^') { const node = { type: sigil, key, kids: [] }; stack[stack.length - 1].kids.push(node); stack.push(node); }
+      else if (sigil === '/') { const at = stack.map((x) => x.key).lastIndexOf(key); if (at > 0) stack.length = at; }
+      else stack[stack.length - 1].kids.push({ type: 'v', key }); // {{x}}, {{{x}}} and {{&x}} are all filled, always escaped
+    }
+    if (last < src.length) stack[stack.length - 1].kids.push(src.slice(last));
+    return root;
+  };
+  const render = (nodes, stack) => nodes.map((n) => {
+    if (typeof n === 'string') return n;
+    const v = look(stack, n.key);
+    if (n.type === 'v') { const w = v && typeof v === 'object' && !Array.isArray(v) ? (v.name ?? v.text) : v; return w == null || typeof w === 'object' ? '' : esc(w); }
+    const empty = v == null || v === false || v === '' || (Array.isArray(v) && !v.length);
+    if (n.type === '^') return empty ? render(n.kids, stack) : '';
+    if (empty) return '';
+    if (Array.isArray(v)) {
+      // A section that holds a repeat of itself is a show-if wrapper, not a loop.
+      if (n.kids.some((k) => typeof k === 'object' && k.type === '#' && k.key === n.key)) return render(n.kids, stack);
+      return v.map((item) => render(n.kids, [item, ...stack])).join('');
+    }
+    return render(n.kids, typeof v === 'object' ? [v, ...stack] : stack);
+  }).join('');
+  // Anything left that looks like a blank (a made-up or mistyped name) never shows on a resume.
+  return render(parse(String(tpl || '')), [data]).replace(/\{\{[^{}]{0,80}\}\}/g, '');
 }
 
 /** The data a rebuilt template can use. */

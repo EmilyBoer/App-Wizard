@@ -518,7 +518,7 @@ const REBUILD_RULES = (fonts) => `Your rebuild is a template: the person's conte
 Blanks you can use (nothing else): {{name}} {{headline}} {{location}} {{phone}} {{email}} {{linkedin}} {{website}} {{summary}} {{skillsText}}
 Lists: {{#roles}} … {{/roles}} with {{title}} {{company}} {{location}} {{dates}} {{start}} {{end}} and inside it {{#bullets}}{{text}}{{/bullets}}
 {{#skills}}{{name}}{{/skills}}   {{#education}}{{degree}} {{field}} {{school}} {{year}}{{/education}}   {{#certifications}}{{name}} {{year}}{{/certifications}}
-Show only if present: wrap with {{#phone}}…{{/phone}} (works for any blank). Separators between list items: {{^_last}}, {{/_last}}. Wrap every section in {{#summary}}, {{#skills}} etc. so empty sections disappear.
+Show only if present: wrap with {{#phone}}…{{/phone}} (works for any blank). Separators between list items: {{^_last}}, {{/_last}}. Wrap every section in {{#summary}}, {{#skills}} etc. so empty sections disappear. The heading sits once, outside the repeat: {{#skills}}<h2>SKILLS</h2>{{#skills}}<li>{{name}}</li>{{/skills}}{{/skills}}. Use only the blank names listed here, spelled exactly.
 Section headings are fixed text, written exactly as in the original (same words, same capitals).
 
 Match the original as exactly as you can: page margins, every font size in pt, weights, italics, letter-spacing, capitals, colors (hex), line height, space between sections, jobs and bullets, rules and lines (thickness, color, length), columns and their widths, alignment, where dates sit, bullet characters and their indent, contact line layout and separators.
