@@ -13,7 +13,9 @@ export function makeClaude({ apiKey, model = 'claude-sonnet-5-5', fastModel = 'c
       headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
         model: fast ? fastModel : model,
-        max_tokens: maxTokens,
+        // The model can spend part of its budget thinking before it writes, so small caps came back empty or cut off.
+        // A higher ceiling costs nothing extra: only the tokens used are billed.
+        max_tokens: Math.min(32000, Math.max(8000, maxTokens * 3)),
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
         messages: Array.isArray(content) && content[0]?.role ? content : [{ role: 'user', content }],
       }),
@@ -42,7 +44,7 @@ export function makeClaude({ apiKey, model = 'claude-sonnet-5-5', fastModel = 'c
       // A reply cut off for length gets more room on the retry; anything else gets a nudge.
       const cut = lastStop === 'max_tokens';
       console.error(`Claude JSON failed (stop: ${lastStop}, ${text.length} chars): ${e1.message}`);
-      const maxTokens = cut ? Math.min((opts.maxTokens || 4000) * 2, 32000) : opts.maxTokens;
+      const maxTokens = cut ? Math.min((opts.maxTokens || 4000) * 4, 32000) : opts.maxTokens;
       text = await send({ ...opts, maxTokens, system: system + (cut ? '\nKeep it complete: shorter wording is fine, but finish the JSON.' : '\nYour last reply was not valid JSON. Reply with valid JSON only.') });
       try { return parseJson(text); } catch (e2) {
         console.error(`Claude JSON failed again (stop: ${lastStop}, ${text.length} chars): ${e2.message}`);
@@ -60,7 +62,7 @@ export function makeClaude({ apiKey, model = 'claude-sonnet-5-5', fastModel = 'c
       try { res = await fetchImpl('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxUses }] }),
+        body: JSON.stringify({ model, max_tokens: Math.min(32000, Math.max(8000, maxTokens * 2)), system, messages, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxUses }] }),
       }); } catch (e) { throw new ClaudeError(`Couldn't reach Claude. (${e.message})`); }
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new ClaudeError(`Claude said: ${body?.error?.message || res.statusText}`);
