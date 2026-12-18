@@ -32,7 +32,7 @@ export async function render(root, _params, app) {
     waitlist: 'We’re letting people in a few at a time while we test. Leave your email and we’ll send you an invite.',
     listed: 'Thanks. We’ll email you when there’s a spot.',
     login: 'Log in to pick up where you left off.',
-    create: 'Takes about 25 minutes. You can stop any time; we save as you go.',
+    create: '',
     forgot: 'Tell us your email and we’ll send a link to choose a new password.',
     reset: 'Pick a new password. It signs you out everywhere else.',
     sent: 'If there’s a Margo account with that email, a reset link is on its way. It works for one hour.',
@@ -59,9 +59,9 @@ export async function render(root, _params, app) {
     ${status.hosted ? '<a class="brand" href="/" style="text-decoration:none;color:inherit">' + sparkle(22) + 'margo</a>' : `<div class="brand">${sparkle(22)}margo</div>`}
     <div class="stack" style="max-width:480px">
       <div class="big-line">Apply on autopilot,<br>in <span class="accent-word" style="text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:4px;text-underline-offset:6px">your</span> voice.</div>
-      <p style="font-size:18px;line-height:28px">An AI extension of you that finds the right jobs, rewrites your application in your voice, and preps you for interviews using everything it learned along the way. All you have to do is press send.</p>
+      <p style="font-size:18px;line-height:28px">Welcome to Margo, an AI extension of you. We learn your experience, find the right jobs, rewrite each application in your voice, and use everything we’ve learned to prep you for interviews, so you can land the job of your dreams. We do all the work. All you have to do is press send.</p>
     </div>
-    ${status.hosted ? '<p class="small muted">Your account and everything in it are private to you.</p>' : ''}
+
   </section>
   <section class="form">
     <h1>${title[mode]}</h1>
