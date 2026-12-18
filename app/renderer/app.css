@@ -727,3 +727,6 @@ details[open] > summary { margin-bottom: var(--s3); }
 .login .form .btn.primary:hover { background: var(--lime); color: var(--plum-night); border-color: var(--plum-night); }
 .login .form .btn.secondary { background: var(--plum-night); color: var(--pink); border-color: var(--plum-night); }
 .login .form .btn.secondary:hover { background: var(--pink); color: var(--plum-night); border-color: var(--plum-night); }
+/* Sign-in: the headline and welcome line sit in the middle of the left side, not at the bottom */
+.login .art { justify-content: flex-start; }
+.login .art > .stack { margin-top: auto; margin-bottom: auto; }
