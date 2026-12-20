@@ -12,11 +12,11 @@ const RATE_TARGET = 10;
 const Q = [
   { id: 'welcome', ask: 'Let’s get you started.', help: 'This process takes about 15 minutes, and it goes faster if you have everything in one place. Here’s what we need you to gather.', cta: 'Next',
     body: () => `<ul class="gather">${[['Your resumes from about the last 10 years', 'Every version, even the old ones. Each one has something the others don’t.'], ['Old cover letters', 'The ones you were proud of teach us how you write letters.'], ['Something you wrote yourself', 'A long email, a post, a note to a coworker. This is how we learn your voice.'], ['Your LinkedIn username', 'And the PDF of your profile, if you can grab it.'], ['A few job postings you like', 'Two to four you’d apply to tomorrow, and any you’ve interviewed for.']].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>
-<section class="card tight stack claude-help">${sparkle(28)}<span class="eyebrow">Optional Claude shortcut</span><b class="claude-help-title">Let Claude find this stuff for you</b><p class="small">Paste this prompt into your own Claude account, and it hands back everything you need to upload here, in order. <b>What you’ll need:</b> Claude connectors set up to wherever your files are kept, like Gmail or Google Drive.</p><div class="row"><button type="button" class="btn secondary" data-copyprompt>Copy the prompt</button></div><span class="tiny" data-copied></span><p class="small">Otherwise, gather as you go and just press Next.</p></section>`,
+<section class="card tight stack claude-help">${sparkle(28)}<span class="eyebrow">Optional shortcut</span><b class="claude-help-title">Let Claude or ChatGPT find this stuff for you</b><p class="small">Paste this prompt into your own Claude or ChatGPT account, and it hands back everything you need to upload here, in order. <b>What you’ll need:</b> Claude connectors set up to wherever your files are kept, like Gmail or Google Drive.</p><div class="row"><button type="button" class="btn secondary" data-copyprompt>Copy the prompt</button></div><span class="tiny" data-copied></span><p class="small">Otherwise, gather as you go and just press Next.</p></section>`,
     mount(el) {
       el.querySelector('[data-copyprompt]').onclick = async () => {
         const said = document.querySelector('.claude-help [data-copied]');
-        try { await navigator.clipboard.writeText(GATHER_PROMPT); said.textContent = 'Copied. Paste it into Claude.'; }
+        try { await navigator.clipboard.writeText(GATHER_PROMPT); said.textContent = 'Copied. Paste it into Claude or ChatGPT.'; }
         catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
       };
       // The Claude prompt is optional, so it sits below the Next button.
@@ -32,7 +32,7 @@ const Q = [
     } },
 
   { id: 'resume', ask: 'Let’s start with your resumes, all of them.', help: 'Drop in every resume you have: old ones, different versions, ones made for different jobs. We put them all together to learn your full work history and build your bullet vault.',
-    body: (st) => `<section class="drop" id="drop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your resumes here</div><div class="muted small">As many as you have. PDF, Word, text or screenshots.</div><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
+    body: (st) => `${st.materials.length ? '' : aiTip('resumes', 'Not sure where they all are?', 'ask it to find every version of your resume in your email and files.')}<section class="drop" id="drop">${sparkle(28)}<div style="font-family:var(--display);font-size:22px;font-weight:700">Drop your resumes here</div><div class="muted small">As many as you have. PDF, Word, text or screenshots.</div><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
 ${st.materials.length ? `<div class="files">${st.materials.map((m) => `<div class="file${m.problem ? ' bad' : ''}"><span class="file-mark" aria-hidden="true">${m.problem ? '!' : '✓'}</span><div class="grow"><div class="file-name">${esc(m.name)}</div><div class="file-note">${esc(m.problem || (m.waiting ? 'Added' : m.summary) || 'Added')}</div></div><button class="file-x" data-act="rmfile" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`).join('')}</div>` : ''}
 ${st.materials.length ? `<p class="small"><b>${st.materials.length} file${st.materials.length === 1 ? '' : 's'} added.</b> ${st.materials.length < 3 ? 'Got more? Older or different versions help.' : 'Great, the more the better.'}</p>` : ''}`,
     mount(el, st, ui) {
@@ -74,7 +74,7 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
     } },
 
   { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in. Just type the company and the job title, and we’ll find it.', skip: 'I haven’t had interviews lately',
-    body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
+    body: (st) => `${st.interviewed.length ? '' : aiTip('interviews', 'Can’t remember them all?', 'ask it to list the companies and job titles from your interview emails, then type them in here.')}${jobAdder(st.interviewed, 'interviewed')}`, mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
   { id: 'fit', ask: 'Add 2 to 4 jobs that suit your background.', help: 'Real jobs you’d apply to tomorrow. Type the company and the job title and we’ll find the posting for you. The more you add, the better we match.',
     body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
@@ -171,7 +171,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
       const open = Math.max(mine.length ? 0 : 1, 0) + writingExtra;
       const words = (t) => String(t || '').split(/\s+/).filter(Boolean).length;
       return `<div class="row"><b>${mine.length} added</b><span class="small muted">${mine.length >= 3 ? 'Lovely. Add more if you like.' : '3 is the sweet spot. Add as many as you like; the more we read, the more it sounds like you.'}</span></div>
-${mine.length < 3 ? `<div class="note info small stack-s"><span><b>Don’t feel like digging?</b> If your email or documents are connected to Claude or ChatGPT, ask it to find a few for you, then paste them here.</span><div class="row"><button type="button" class="btn small secondary" data-copysamples>Copy the request</button><span class="tiny" data-copied role="status"></span></div></div>` : ''}
+${mine.length < 3 ? aiTip('samples', 'Don’t feel like digging?', 'ask it to find a few things you wrote, then paste them here.') : ''}
 ${mine.length ? `<div class="list">${mine.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Your writing', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${words(x.text) || x.words || 0} words</div></div><button class="btn small" data-act="rmw" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
 ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wslot><h3>Sample ${mine.length + i + 1}</h3>
 <label class="field">Paste something you wrote<textarea class="w-text" placeholder="An email, a post, a note. A couple of paragraphs is plenty." style="min-height:110px"></textarea></label>
@@ -181,7 +181,6 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
 <div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : '<button class="btn" data-act="nosamples">I don’t have writing samples</button>'}</div>`;
     },
     mount(el, st, ui) {
-      el.querySelector('[data-copysamples]')?.addEventListener('click', async () => { const said = el.querySelector('[data-copied]'); try { await navigator.clipboard.writeText(SAMPLES_PROMPT); said.textContent = 'Copied. Paste it into Claude or ChatGPT.'; } catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; } });
       const save = async (card) => {
         const t = card.querySelector('.w-text').value.trim();
         if (!t || card.dataset.busy) return false;
@@ -210,11 +209,10 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
     } },
 
   { id: 'letters', ask: 'Got a cover letter you’re proud of?', help: 'Drop in one or two you’ve sent. We’ll learn how you open, how you tell a story and how you sign off, so the letters we write sound like yours.', skip: 'I don’t have one',
-    body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); return `${ls.length < 2 ? `<div class="note info small stack-s"><span><b>Can’t find one?</b> If your email or documents are connected to Claude or ChatGPT, ask it to dig up cover letters you’ve sent, then paste one here.</span><div class="row"><button type="button" class="btn small secondary" data-copyletters>Copy the request</button><span class="tiny" data-copied role="status"></span></div></div>` : ''}<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
+    body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); return `${ls.length < 2 ? aiTip('letters', 'Can’t find one?', 'ask it to dig up cover letters you’ve sent, then paste one here.') : ''}<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
 <div class="row"><button class="btn secondary" data-act="addl" data-busy="Saving…">Add this</button><label class="btn">Or choose a file<input type="file" class="sr" id="lfile" accept=".pdf,.docx,.txt,.md"></label></div></div>
 ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}`; },
     mount(el, st, ui) {
-      el.querySelector('[data-copyletters]')?.addEventListener('click', async () => { const said = el.querySelector('[data-copied]'); try { await navigator.clipboard.writeText(LETTERS_PROMPT); said.textContent = 'Copied. Paste it into Claude or ChatGPT.'; } catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; } });
       el.querySelector('#lfile').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { await call('voice.addFile', { file, kind: 'letter' }); ui.repaint(); } catch (ex) { toast(ex.message, true); } };
       on(el, {
         addl: (b) => act(b, async () => { const t = el.querySelector('#ltext').value.trim(); if (!t) throw new Error('Paste a cover letter first.'); await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' }); ui.repaint(); }),
@@ -365,6 +363,7 @@ ${dev && !back ? `<div class="dev-skip">
     dirty = false;
     body.oninput = () => { dirty = true; };
     q.mount?.(body, st, ui);
+    wireAiTips(body);
     body.querySelector('input:not([type=hidden]):not([type=file]), textarea')?.focus();
   }
 
@@ -616,6 +615,21 @@ ${r.bullets.map((b) => `<div class="row"><textarea data-bullet="${b.id}" style="
 // For people whose email or documents are connected to their own AI assistant: we never read their inbox ourselves. (2026-12-19)
 const SAMPLES_PROMPT = "Please look through my email and documents and find 3 to 5 things I wrote myself, in my own words: longer emails to friends or coworkers, posts, notes or letters. Pick ones that sound most like me. Skip anything forwarded, written mostly by someone else or written with AI, and leave out other people's private details. Paste each one in full, with one line above it saying what it is.";
 const LETTERS_PROMPT = "Please look through my email and documents and find cover letters I wrote and sent for jobs: in sent mail, attachments and documents. Pick the 2 or 3 that sound most like me, newest first. Paste each one in full, with one line above it saying the company, the role and the date. Leave out anything written mostly by someone else or with AI.";
+const INTERVIEWS_PROMPT = "Please look through my email and calendar and list the jobs I interviewed for in the last 3 years: the company, the job title and roughly when. Include ones that didn't work out. One per line, like: Company, Job title, Month Year. Leave out recruiter messages that never led to an interview.";
+const RESUMES_PROMPT = "Please look through my email, documents and files and find every version of my resume from about the last 10 years, old ones too: attachments I sent, files in my drive and on my computer. List each one with its file name and date, newest first, so I can download them and add them to Margo.";
+const AI_PROMPTS = { samples: SAMPLES_PROMPT, letters: LETTERS_PROMPT, interviews: INTERVIEWS_PROMPT, resumes: RESUMES_PROMPT };
+// One tip, everywhere people would otherwise have to dig: copy a ready-made request into their own Claude or ChatGPT.
+// Margo never reads anyone's inbox itself. (Emily, 2026-12-19: "give them that option every time.")
+function aiTip(key, lead, rest) {
+  return `<div class="note info small stack-s ai-tip"><span><b>${lead}</b> If your email or documents are connected to Claude or ChatGPT, ${rest}</span><div class="row"><button type="button" class="btn small secondary" data-aiprompt="${key}">Copy the request</button><span class="tiny" data-copied role="status"></span></div></div>`;
+}
+function wireAiTips(box) {
+  box.querySelectorAll('[data-aiprompt]').forEach((b) => (b.onclick = async () => {
+    const said = b.parentElement.querySelector('[data-copied]');
+    try { await navigator.clipboard.writeText(AI_PROMPTS[b.dataset.aiprompt]); said.textContent = 'Copied. Paste it into Claude or ChatGPT.'; }
+    catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
+  }));
+}
 const GATHER_PROMPT = "I'm setting up Margo, an app that helps me job hunt. Please search everywhere you can reach: my Gmail, my Google Drive, and the files on my computer if you have access. Tell me at the start which of these you can reach, and skip the rest. Go back 5 to 10 years and be thorough: check sent mail, attachments, and letters pasted into the body of an email. Download each file you find and give it to me right here in this chat, named clearly (for example \"Resume - Acme (Mar 2024).pdf\"), so I can save them all at once. For a letter written in the body of an email, save the text as its own file. If you can't download something, give me its name, date and a link instead. Group them under these headings, newest first, and don't change, summarize or rewrite anything.\n\n1. Resumes: every resume or CV of mine I've made or sent in roughly the last 10 years, including old versions and ones tailored to a specific job. Look for attachments and documents with \"resume\", \"CV\" or my name in the title. Only my own: skip resumes I edited or reviewed for other people.\n2. Cover letters: every cover letter I've written or sent for my own applications, including ones pasted into the body of an email. Skip ads and newsletters about cover letters.\n3. My own writing: 3 to 5 longer things I wrote myself in a normal, natural voice, like a long email to a friend or coworker, a post, a bio or a project write-up. Skip anything written by someone else or by AI.\n4. Job postings: job descriptions I saved, sent to myself or got from a recruiter, and the postings for jobs I applied to or interviewed for. Save each description as its own file named with the company, the job title and the date. If only a link survives, give me the link.\n5. LinkedIn: my LinkedIn profile link (linkedin.com/in/…), if it appears anywhere, such as an email signature or a LinkedIn notification.\n\nSkip anything that isn't about my work or job search, like leases, receipts or medical forms. Open each email and check the attachment's real file name before listing it. At the end, list anything you couldn't open. Don't send, share, delete or move anything.";
 
 let fitExtra = 0;
