@@ -104,7 +104,7 @@ html.light-app {
   --action: var(--plum-night);
   --on-act: var(--eggshell);
   --good-fill: var(--eggshell);
-  --ground: var(--paper-white);
+  --ground: var(--eggshell);       /* cream page (Emily, December 19: white looked stark); boxes stay white */
   --paper: var(--paper-white);
   --panel: var(--paper-white);
   --panel-2: var(--eggshell);
@@ -151,7 +151,8 @@ html.light-app .btn.secondary { background: var(--paper-white); color: var(--plu
 html.light-app .btn.secondary:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 html.light-app .nav .count { background: var(--plum-night); color: var(--eggshell); }
 html.light-app .tag.good, html.light-app .tag.new { background: var(--paper-white); box-shadow: inset 0 0 0 1.5px var(--plum-night); }
-html.light-app .note { background: var(--eggshell); }
+html.light-app .note { background: var(--paper-white); box-shadow: inset 0 0 0 1px var(--mist); }
+html.light-app :is(.card, .list, .job, .modal, .drawer, .lane) .note { background: var(--eggshell); box-shadow: none; }
 html.light-app .cheat-nav a:hover, html.light-app .cheat-nav a.on { border-left-color: var(--plum-night); border-bottom-color: var(--plum-night); }
 html.light-app .cs-cat { border-left-color: var(--plum-night); background: var(--paper-white); }
 html.light-app .cs-cat[aria-current], html.light-app .cs-flagbox.good, html.light-app .cs-step.first { background: var(--eggshell); }
