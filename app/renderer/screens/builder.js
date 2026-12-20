@@ -516,7 +516,7 @@ export async function dashboard(root, app, { embedded = false } = {}) {
   const hosts = Object.entries(st.lookIn || {}).sort((a, b) => b[1] - a[1]);
   const watched = st.sites.filter((x) => x.kind === 'board' || x.kind === 'webpage').length;
   const section = (title, rows) => `<section class="choices"><h2>${title}</h2><div class="choice-list">${rows.join('')}</div></section>`;
-  root.innerHTML = `<div class="${embedded ? 'stack' : 'page'}" style="gap:32px;max-width:960px">
+  root.innerHTML = `<div class="${embedded ? 'stack' : 'page'}" style="gap:32px">
 ${st.done ? '' : '<div class="note att row between"><span>Setup isn’t finished yet.</span><a class="btn primary" href="#/build">Finish setup</a></div>'}
 ${section('About you', [
     `<div class="choice"><div class="choice-label">Contact details</div><div class="choice-value"><div class="contact-grid">${[['name', 'Full name'], ['headline', 'Headline (under your name)'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'City and state'], ['linkedin', 'LinkedIn'], ['website', 'Portfolio or website']].map(([k, l]) => `<label class="field small">${l}<input type="text" data-contact="${k}" value="${esc(k === 'headline' && !('headline' in c) ? (st.profile.roles[0]?.title || '') : c[k] || '')}" placeholder="${{ linkedin: 'linkedin.com/in/…', website: 'yoursite.com', location: 'e.g. Portland, OR', headline: 'e.g. Content Strategist' }[k] || ''}"></label>`).join('')}</div><span class="tiny muted">Saved as you type. These go at the top of every resume and letter.</span></div><span></span></div>`,

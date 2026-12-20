@@ -925,3 +925,17 @@ html.light-app .slot-upload:hover { background: var(--plum-night); color: var(--
 .sample-sheet { position: relative; width: 100%; overflow: hidden; border-radius: 6px; background: #fff; margin-top: 8px; }
 .sample-sheet iframe { position: absolute; top: 0; left: 0; width: 816px; border: 0; transform-origin: 0 0; background: #fff; }
 .sample-cap { margin-top: 10px; }
+
+/* Your journey: a saved job leads straight to making its application. */
+a.mini.mini-go { text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 2px; }
+.mini-cta { margin-top: 6px; font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+a.mini.mini-go:hover { box-shadow: inset 0 0 0 1.5px var(--plum-night); }
+
+/* Profile, contact details: three across now that the boxes use the full width (December 19). */
+.contact-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+@media (max-width: 900px) { .contact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 560px) { .contact-grid { grid-template-columns: 1fr !important; } }
+
+/* Your journey board: all five lanes fit the page on desktop; they scroll sideways only on small screens. */
+.kanban { grid-auto-columns: minmax(170px, 1fr); }
+@media (max-width: 960px) { .kanban { grid-auto-columns: minmax(220px, 1fr); } }

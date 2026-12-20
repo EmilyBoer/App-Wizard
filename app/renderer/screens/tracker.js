@@ -6,11 +6,13 @@ export async function render(root, _p, app, name) {
   let filter = 'all';
   const paint = async () => {
     const { list, statuses, labels } = await call('tracker.list');
-    const active = ['saved', 'ready', 'applied', 'interviewing', 'offer', 'negotiating'];
-    // Found, skipped and closed jobs stay out of Your journey; it's the jobs you're acting on.
-    const everything = [...active, 'rejected'];
+    // Emily, December 19: no Offer or Not moving forward in Your journey. An offer moves on to Negotiating;
+    // a "not moving forward" is logged quietly in the job's history and leaves the board.
+    const active = ['saved', 'ready', 'applied', 'interviewing', 'negotiating', ...(list.some((t) => t.status === 'offer') ? ['offer'] : [])];
+    // Found, skipped, closed and not-moving-forward jobs stay out of Your journey; it's the jobs you're acting on.
+    const everything = active;
     const shown = list.filter((t) => (filter === 'all' ? everything.includes(t.status) : filter === 'active' ? active.includes(t.status) : t.status === filter));
-    const FILTERS = ['all', 'ready', 'applied', 'interviewing', 'offer', 'negotiating', 'rejected'];
+    const FILTERS = ['all', 'saved', 'ready', 'applied', 'interviewing', 'negotiating'];
     const today = new Date().toISOString().slice(0, 10);
     root.innerHTML = `<div class="${embedded ? 'stack' : 'page'}">
 <div class="head"><div>${embedded ? '<h2>Your journey</h2>' : '<h1>Your journey</h1>'}<p class="muted small">Every job you’ve saved, applied to or heard back from, with the exact files you sent.</p></div>
@@ -20,7 +22,7 @@ ${!list.length ? '<div class="empty"><b>Nothing tracked yet.</b><span class="mut
 <div class="kanban">${(filter === 'active' ? active : filter === 'all' ? everything : [filter]).map((s) => { const items = shown.filter((t) => t.status === s); return `<div class="lane"><h3><span>${labels[s]}</span><span class="muted">${items.length}</span></h3>${items.map((t) => card(t, today)).join('') || '<span class="tiny muted">None</span>'}</div>`; }).join('')}</div>` : `
 <div class="scrollx"><table class="t"><thead><tr><th>Job</th><th>Status</th><th>Fit</th><th>Pay</th><th>Found</th><th>Applied</th><th>Files</th><th>Next</th></tr></thead><tbody>
 ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(t.jobId)}">${esc(t.title)}</a>` : esc(t.title)}</b><br><span class="small muted">${esc(t.company)}${t.location ? ` · ${esc(t.location)}` : ''}</span></td>
-<td><select data-status="${t.id}" style="width:auto;padding:4px 8px">${statuses.map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${labels[s]}</option>`).join('')}</select></td>
+<td><select data-status="${t.id}" style="width:auto;padding:4px 8px">${statuses.filter((s) => s !== 'offer' || s === t.status).map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${labels[s]}</option>`).join('')}</select></td>
 <td class="small">${esc(t.fit || '')}${t.rationale ? `<br><span class="muted">${esc(t.rationale)}</span>` : ''}</td><td class="small">${esc(t.salary || '')}</td><td class="small">${(t.dateFound || '').slice(0, 10)}</td><td class="small">${(t.dateApplied || '').slice(0, 10)}</td>
 <td class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}">Resume</a>` : ''}${t.letterDocId ? ` · <a href="#/doc/${t.letterDocId}">Letter</a>` : ''}</td>
 <td class="small">${nextFollow(t, today)} <button class="btn link small" data-act="open" data-id="${t.id}">Details</button></td></tr>`).join('')}
@@ -29,7 +31,8 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
     root.querySelectorAll('[data-status]').forEach((s) => (s.onchange = async () => { await call('tracker.status', { id: s.dataset.status, status: s.value }); toast('Updated.'); paint(); app.refresh(); }));
     root.__list = list; root.__labels = labels; root.__statuses = statuses;
   };
-  const card = (t, today) => `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
+  // A saved job's next step is its application: tapping it makes the resume and letter, and it moves to Ready to apply.
+  const card = (t, today) => t.status === 'saved' && t.jobId ? `<a class="mini mini-go" href="#/job/${encodeURIComponent(t.jobId)}/draft"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span><span class="mini-cta">Create my application →</span></a>` : `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
   on(root, {
     view: () => { view = view === 'board' ? 'table' : 'board'; try { sessionStorage.setItem('aw-tracker-view', view); } catch {} paint(); },
     filter: (b) => { filter = b.dataset.s; paint(); },
@@ -42,7 +45,7 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
       modal(`<div class="row between"><div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div></div>
 ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">Open the posting</a>` : ''}
 ${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}
-<label class="field">Status<select id="st">${root.__statuses.map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${root.__labels[s]}</option>`).join('')}</select></label>
+<label class="field">Status<select id="st">${root.__statuses.filter((s) => s !== 'offer' || s === t.status).map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${root.__labels[s]}</option>`).join('')}</select></label>
 <div class="stack-s"><b class="small">Files sent</b><span class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}" data-close>${esc(t.resumeFile || 'Resume')}</a>` : 'No resume made in Margo.'}${t.letterDocId ? `<br><a href="#/doc/${t.letterDocId}" data-close>${esc(t.letterFile || 'Cover letter')}</a>` : ''}</span></div>
 <div class="stack-s"><b class="small">Follow-ups</b>${t.followUps.map((f) => `<label class="radio"><input type="checkbox" data-f="${f.id}" ${f.done ? 'checked' : ''}>${esc(f.due)}: ${esc(f.note)}</label>`).join('') || '<span class="small muted">None.</span>'}<div class="row"><input type="date" id="fd" style="width:auto"><input type="text" id="fn" placeholder="What to do" style="flex:1 1 200px"><button class="btn small" id="fadd">Add</button></div></div>
 <label class="field">Notes<textarea id="nt">${esc(t.notes)}</textarea></label>
