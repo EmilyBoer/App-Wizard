@@ -868,3 +868,5 @@ body.building #qbody, body.building #screen h1 { animation: step-in .32s ease-ou
 .look-end .look b::after, .look-end .look .sheet-wrap::after { content: none !important; }
 @media (max-width: 720px) { .look-end .look-grid { grid-auto-columns: 42%; } }
 .look-end .look .tiny { overflow-wrap: anywhere; }
+label.field input, label.field textarea, label.field select { font-weight: 400; }
+label.field input::placeholder, label.field textarea::placeholder { font-weight: 400; font-style: italic; }

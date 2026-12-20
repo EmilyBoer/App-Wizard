@@ -599,10 +599,10 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return rec;
     },
     // The posting is gone: search the web for it, or the closest one at that company.
-    'want.findPosting': async ({ company, title }) => {
+    'want.findPosting': async ({ company, title, kind }) => {
       company = String(company || '').trim(); title = String(title || '').trim();
       if (!company || !title) throw new UserError('Add the company and the job title first.');
-      return ai.findPosting(claude(), { company, title });
+      return ai.findPosting(claude(), { company, title, open: kind !== 'interviewed' });
     },
     // Fill in titles and companies for jobs added before details were pulled out (or while Claude wasn't connected).
     'want.fillMissing': () => once('want.fillMissing', async () => {

@@ -73,10 +73,10 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       if (p.conflicts.some((c) => c.chosen == null)) { toast('Settle the things that don’t match first. Pick whichever is right, or type it.', true); return false; }
     } },
 
-  { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in.', skip: 'I haven’t had interviews lately',
+  { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in. Just type the company and the job title, and we’ll find it.', skip: 'I haven’t had interviews lately',
     body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
-  { id: 'fit', ask: 'Add 2 to 4 jobs that suit your background.', help: 'Real postings you’d apply to tomorrow. The more you add, the better we match. For each one, paste the link, paste the description or upload a file. Any one of those is enough.',
+  { id: 'fit', ask: 'Add 2 to 4 jobs that suit your background.', help: 'Real jobs you’d apply to tomorrow. Type the company and the job title and we’ll find the posting for you. The more you add, the better we match.',
     body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
     async next(el, st) { const added = await (el.__commitAll?.() || 0); if (st.fit.length + added < 2) { if (added) el.__repaint?.(); toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
 
@@ -634,25 +634,28 @@ const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}$
 
 function jobAdder(list, kind, max) {
   const full = max && list.length >= max;
-  // Old postings expire, so interviews can be added from memory: company, title and what the job was about.
-  const memory = kind === 'interviewed' ? `<div class="row" role="group" aria-label="How to add it">${chip('I have the posting', true, 'data-act="mode" data-mode="posting"')}${chip('The posting is gone', false, 'data-act="mode" data-mode="memory"')}</div>
-<div class="card tight stack adder hidden" data-panel="memory">
-<div class="grid-s"><label class="field">Company<input id="memco" autocomplete="off" placeholder="Where you interviewed"></label><label class="field">Job title<input id="memtitle" autocomplete="off" placeholder="Roughly is fine"></label></div>
-<div class="row"><button class="btn secondary" data-act="findold" data-busy="Looking for it…">Find it for me</button><button class="btn" data-act="tellus">Skip, I’ll describe it</button></div>
+  // The easy way first (2026-12-19): type the company and the job title, and we look for the posting.
+  // Pasting a link or the description is the backup, folded away.
+  const finder = `<div class="card tight stack adder finder">
+<div class="grid-s"><label class="field">Company<input id="memco" autocomplete="off" placeholder="${kind === 'interviewed' ? 'Where you interviewed' : 'e.g. Patagonia'}"></label><label class="field">Job title<input id="memtitle" autocomplete="off" placeholder="Roughly is fine"></label></div>
+<div class="row"><button class="btn secondary" data-act="findold" data-busy="Looking for it…">Find it</button><span class="tiny muted">We search the company’s job site and the web for you.</span></div>
 <div id="memfound" class="stack"></div>
 <div class="stack hidden" id="memtell">
-<label class="field">What the job was about<textarea id="memtext" placeholder="Jot it down loosely: what you’d have done, who you’d work with, the tools, anything you remember. Or paste the description if you saved it." style="min-height:130px"></textarea></label>
+<label class="field">What the job was about <span class="muted">(optional)</span><textarea id="memtext" placeholder="Jot it down loosely: what you’d have done, who you’d work with, the tools, anything you remember." style="min-height:110px"></textarea></label>
 <div class="row" id="memspeak"></div>
-<div class="row"><button class="btn secondary" data-act="addmemory" data-busy="Adding…">Add this interview</button></div></div></div>` : '';
+<div class="row"><button class="btn secondary" data-act="addmemory" data-busy="Adding…">Add it anyway</button></div></div></div>`;
   // Jobs that suit you: 2 to 4, one numbered card each; two show to start, "Add another job" opens more.
   if (kind === 'fit') {
     const open = Math.min(4 - list.length, Math.max(2 - list.length, 0) + (fitExtra || 0));
     const cards = Array.from({ length: open }, (_, i) => postingCard(list.length + i + 1));
-    return `<div class="note"><b>Tip:</b> links from Greenhouse work best, because we can read them in full (Lever, Ashby and Workable links work too). <a href="https://my.greenhouse.io" target="_blank" rel="noopener">Find jobs on Greenhouse</a>, then paste the links here.</div>
-${list.length ? `<div class="list">${list.map((x, i) => jobRow(x, kind, i + 1)).join('')}</div>` : ''}${cards.join('')}
-${list.length + open < 4 ? '<div class="row"><button class="btn" data-act="morejob">+ Add another job</button></div>' : ''}`;
+    return `${list.length ? `<div class="list">${list.map((x, i) => jobRow(x, kind, i + 1)).join('')}</div>` : ''}
+${list.length < 4 ? `${finder}
+<details class="paste-instead"${fitExtra ? ' open' : ''}><summary>Have the links? Paste them instead</summary><div class="stack">${cards.join('')}
+${list.length + open < 4 ? '<div class="row"><button class="btn" data-act="morejob">+ Add another job</button></div>' : ''}</div></details>` : ''}`;
   }
-  return `${full ? '' : `${memory}${postingCard(0, 'posting', kind === 'reach')}`}
+  if (kind === 'interviewed') return `${full ? '' : `${finder}<details class="paste-instead"><summary>Have the posting? Paste it instead</summary>${postingCard(0, null, false)}</details>`}
+<div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
+  return `${full ? '' : postingCard(0, null, kind === 'reach')}
 <div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
 }
 
@@ -666,7 +669,7 @@ function wireAdder(el, kind, ui) {
   el.querySelectorAll('.job-url').forEach((u) => u.addEventListener('input', () => {
     const w = u.closest('[data-slot]').querySelector('.job-warn'), site = blockedName(u.value);
     w.classList.toggle('hidden', !site);
-    if (site) w.innerHTML = `${site} doesn’t let us open its job pages. <a href="https://my.greenhouse.io" target="_blank" rel="noopener">Find the same job on Greenhouse</a> and paste that link instead, or paste the description below.`;
+    if (site) w.innerHTML = `${site} doesn’t let us open its job pages. Paste the description below, or type the company and job title above and we’ll find it for you.`;
   }));
   // Numbered cards (jobs that suit you) add themselves: a readable link as soon as it's pasted, a description when they move on.
   const commit = async (card) => {
@@ -708,14 +711,14 @@ function wireAdder(el, kind, ui) {
       const company = el.querySelector('#memco').value.trim(), title = el.querySelector('#memtitle').value.trim();
       if (!company || !title) throw new Error('Add the company and the job title, and we’ll look for the posting.');
       const box = el.querySelector('#memfound');
-      const found = await call('want.findPosting', { company, title });
+      const found = await call('want.findPosting', { company, title, kind });
       el.__found = found;
       box.innerHTML = found.length ? `<p class="small"><b>Is one of these it?</b> If it’s close, that works too.</p>${found.map((f, i) => `<div class="card tight stack"><div class="row between"><b>${esc(f.title)} · ${esc(f.company)}</b>${tag(f.match === 'same job' ? 'Looks like the one' : 'Similar job there', f.match === 'same job' ? 'good' : 'info')}</div>
 <p class="small muted">${esc(f.when === 'unknown' ? '' : `Posted ${f.when} · `)}<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc((() => { try { return new URL(f.url).hostname.replace(/^www\./, ''); } catch { return 'Open'; } })())}</a></p>
 ${f.description ? `<p class="small">${esc(f.description.slice(0, 280))}${f.description.length > 280 ? '…' : ''}</p>` : ''}
 <div class="row"><button class="btn secondary small" data-act="usefound" data-i="${i}" data-busy="Adding…">Use this one</button></div></div>`).join('')}
-<p class="small">None of these? <button class="btn link" data-act="tellus">Tell us about it instead</button></p>`
-        : '<div class="note">We couldn’t find that posting anywhere. No problem: tell us what you remember below, as loosely as you like.</div>';
+<p class="small">None of these? <button class="btn link" data-act="tellus">Add it with just the company and title</button></p>`
+        : '<div class="note">We couldn’t find that posting. No problem: the company and title are enough to go on. Add a few words about it if you like.</div>';
       if (!found.length) el.querySelector('#memtell').classList.remove('hidden');
     }),
     usefound: (b) => act(b, async () => {

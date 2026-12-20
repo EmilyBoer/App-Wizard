@@ -326,8 +326,8 @@ Write answers in the first person, in the person's own voice: plain words, short
 Be honest about gaps: say what they haven't done, then what carries over.`;
 
 /** Look for a job posting that may have expired: the original, an archived or reposted copy, or the closest current one at that company. */
-export async function findPosting(claude, { company, title }) {
-  const system = `Someone interviewed for a job and the posting is gone. Search the web for it: the original posting, a copy on a job board or archive, a repost, or the closest current opening at the same company with the same or a very similar title.
+export async function findPosting(claude, { company, title, open = false }) {
+  const system = `${open ? 'Someone wants to apply to a job and gave us the company and the job title. Search the web for the current, open posting: the company\'s own careers page or its hiring system (Greenhouse, Lever, Ashby, Workday and the like) first, then job boards. If that exact job is closed, the closest current opening at the same company with a very similar title.' : 'Someone interviewed for a job and the posting is gone. Search the web for it: the original posting, a copy on a job board or archive, a repost, or the closest current opening at the same company with the same or a very similar title.'}
 Only list postings you actually found and opened. Never invent a posting, a link or a duty. If you find nothing, return an empty list.
 End your reply with JSON only, in this shape:
 {"found":[{"title":string,"company":string,"url":string,"when":string (posted date or "unknown"),"match":"same job"|"similar job at this company","description":string (the duties and requirements as written in the posting, up to 1,500 characters)}]}
