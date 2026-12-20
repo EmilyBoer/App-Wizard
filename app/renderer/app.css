@@ -896,14 +896,17 @@ input[type=range]:hover::-moz-range-thumb, input[type=range]:active::-moz-range-
 .ai-tip-acts .tiny { flex-basis: 100%; opacity: .85; }
 html.light-app .ai-tip { background: var(--paper-white); }
 
-/* One paste-or-upload box: the upload button lives inside it; drop a file on it too. */
-.slot { background: var(--eggshell); border: 1.5px solid var(--mist); border-radius: 14px; overflow: hidden; transition: border-color .12s, box-shadow .12s; }
-.slot:focus-within, .slot.over { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(243,193,234,.35); }
-.slot textarea { display: block; width: 100%; border: 0; border-radius: 0; background: transparent; color: var(--plum-night); padding: 16px 18px; font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; outline: none; box-shadow: none; }
+/* One paste field, with the upload button under it (outside the field); drop a file on the field too. */
+.slot { display: grid; gap: 10px; }
+.slot textarea { display: block; width: 100%; background: var(--eggshell); border: 1.5px solid var(--mist); border-radius: 12px; color: var(--plum-night); padding: 14px 16px; font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; outline: none; box-shadow: none; transition: border-color .12s, box-shadow .12s; }
+.slot textarea:focus, .slot.over textarea { border-color: var(--pink); box-shadow: 0 0 0 3px rgba(243,193,234,.35); }
 .slot textarea::placeholder { color: var(--plum-night); opacity: .6; font-style: italic; font-weight: 400; }
-.slot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--mist); color: var(--plum-night); }
-.slot-upload { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1.5px solid var(--plum-night); border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--plum-night); cursor: pointer; }
+.slot-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--ink); }
+.slot-foot .tiny { opacity: .85; }
+.slot-upload { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 16px; border: 1.5px solid currentColor; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--ink); cursor: pointer; transition: background .12s, color .12s; }
+.slot-upload:hover { background: var(--eggshell); color: var(--plum-night); border-color: var(--eggshell); }
+html.light-app .slot-upload:hover { background: var(--plum-night); color: var(--eggshell); border-color: var(--plum-night); }
 .slot-upload:focus-within { outline: 2px solid var(--pink); outline-offset: 2px; }
 .slot .w-status:empty { display: none; }
-.slot .w-status { margin: 0; padding: 0 18px 12px; color: var(--plum-night); }
-[data-wslot] + [data-wslot], [data-lslot] + [data-lslot] { margin-top: 4px; }
+.slot .w-status { margin: 0; color: var(--ink); }
+[data-wslot] + [data-wslot], [data-lslot] + [data-lslot] { margin-top: 14px; }
