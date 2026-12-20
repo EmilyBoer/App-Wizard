@@ -890,6 +890,27 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       s.set('tracker', t);
       return { resume: slimDoc(rdoc), letter: ldoc ? slimDoc(ldoc) : null };
     }),
+    // Setup's proof of concept: tailor a resume to one of the jobs they added, in their chosen look.
+    // Nothing is added to Journey or the tracker; the last sample is kept so coming back doesn't cost another call.
+    'docs.sample': ({ exampleId, again } = {}) => once(`sample:${exampleId}`, async () => {
+      const s = store();
+      const x = s.get('want').examples.find((e) => e.id === exampleId);
+      if (!x) throw new UserError('Pick one of your jobs.');
+      if (!x.text) throw new UserError('We don’t have that job’s description. Pick another, or paste it on the jobs step.');
+      const profile = s.get('profile');
+      if (!profile.roles.length) throw new UserError('Finish your bullet vault first.');
+      const kept = s.get('want').sample;
+      let data = !again && kept?.exampleId === exampleId ? kept.data : null;
+      if (!data) {
+        const job = { id: `sample_${exampleId}`, title: x.title || 'This job', company: x.company || '', description: x.text, location: '' };
+        progress('docs', 'Reading the job…');
+        const match = await ai.explainMatch(claude(), { profile, want: s.get('want'), job, rules: s.get('learning').rules.filter((r) => r.active !== false) });
+        progress('docs', 'Tailoring your resume…');
+        data = await ai.tailorResume(claude(), { profile, want: s.get('want'), voice: s.get('voice'), job, match, edits: writingEdits(s.get('learning')), limits: { yearsBack: s.get('design').yearsBack } });
+        s.update('want', (w) => { w.sample = { exampleId, data, at: now().toISOString() }; });
+      }
+      return { html: resumeHtml(data, s.get('design')), title: x.title, company: x.company };
+    }),
     'docs.list': () => store().get('documents').list.map(slimDoc),
     'docs.get': ({ id: did }) => { const d = docById(did); return { ...d, html: renderDoc(d) }; },
     'docs.cutOnce': ({ id: did }) => { const d = docById(did); if (!d.original) d.original = structuredClone(d.data); const r = cutOnce(d.data, store().get('design')); if (!r) return { done: true }; d.data = r.resume; d.cuts = [...(d.cuts || []), r.cut]; saveDoc(d); return { done: false, cut: r.cut, html: renderDoc(d) }; },

@@ -910,3 +910,17 @@ html.light-app .slot-upload:hover { background: var(--plum-night); color: var(--
 .slot .w-status:empty { display: none; }
 .slot .w-status { margin: 0; color: var(--ink); }
 [data-wslot] + [data-wslot], [data-lslot] + [data-lslot] { margin-top: 14px; }
+
+/* Pick a look (December 19): one grid, four across, no big preview. */
+.look-grid.look-grid-4 { grid-auto-columns: calc((100% - 3 * var(--s3, 12px)) / 4); }
+@media (max-width: 720px) { .look-grid.look-grid-4 { grid-auto-columns: 42%; } }
+
+/* Let's see it work: pick a job, see the tailored resume at full length. */
+.sample-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.sample-job { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1.5px solid var(--mist); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.sample-job span { font-size: 14px; opacity: .85; }
+.sample-job .tag { margin-top: 6px; }
+.sample-job[aria-checked="true"] { border-color: var(--pink); box-shadow: inset 0 0 0 1.5px var(--pink); }
+.sample-sheet { position: relative; width: 100%; overflow: hidden; border-radius: 6px; background: #fff; margin-top: 8px; }
+.sample-sheet iframe { position: absolute; top: 0; left: 0; width: 816px; border: 0; transform-origin: 0 0; background: #fff; }
+.sample-cap { margin-top: 10px; }

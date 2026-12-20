@@ -173,7 +173,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
       return `<div class="row"><b>${mine.length} added</b><span class="small muted">${mine.length >= 3 ? 'Lovely. Add more if you like.' : '3 is the sweet spot. Add as many as you like; the more we read, the more it sounds like you.'}</span></div>
 ${mine.length < 3 ? aiTip('samples', 'Don’t feel like digging?', 'ask it to find a few things you wrote, then paste them here.') : ''}
 ${mine.length ? `<div class="list">${mine.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Your writing', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${words(x.text) || x.words || 0} words</div></div><button class="btn small" data-act="rmw" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-${Array.from({ length: open }, (_, i) => `<div data-wslot>${pasteSlot({ text: 'w-text', file: 'w-file', placeholder: (mine.length + i) ? 'Paste another thing you wrote' : 'Paste something you wrote: an email, a post, a note', accept: '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg', kinds: 'PDF, Word, text or a screenshot', min: 120, status: '<p class="small w-status" role="status" aria-live="polite"></p>' })}</div>`).join('')}
+${Array.from({ length: open }, (_, i) => `<div data-wslot>${pasteSlot({ text: 'w-text', file: 'w-file', placeholder: (mine.length + i) ? 'Paste another thing you wrote' : 'Paste something you wrote: an email, a post, a note', accept: '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg', kinds: 'PDF, Word, text or a screenshot', min: 84, status: '<p class="small w-status" role="status" aria-live="polite"></p>' })}</div>`).join('')}
 <div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : '<button class="btn" data-act="nosamples">I don’t have writing samples</button>'}</div>`;
     },
     mount(el, st, ui) {
@@ -210,7 +210,7 @@ ${Array.from({ length: open }, (_, i) => `<div data-wslot>${pasteSlot({ text: 'w
       const open = Math.max(2 - ls.length, 0) + letterExtra;
       return `${ls.length < 2 ? aiTip('letters', 'Can’t find them?', 'ask it to dig up cover letters you’ve sent, then paste them here.') : ''}
 ${ls.length ? `<div class="list">${ls.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l-text', file: 'l-file', placeholder: (ls.length + i) ? 'Paste another cover letter' : 'Paste a cover letter, from the greeting to your sign-off', accept: '.pdf,.docx,.txt,.md', kinds: 'PDF, Word or text' })}</div>`).join('')}
+${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l-text', file: 'l-file', placeholder: (ls.length + i) ? 'Paste another cover letter' : 'Paste a cover letter, from the greeting to your sign-off', accept: '.pdf,.docx,.txt,.md', kinds: 'PDF, Word or text', min: 96 })}</div>`).join('')}
 <div class="row"><button class="btn" data-act="morel">+ Add another cover letter</button></div>`;
     },
     mount(el, st, ui) {
@@ -233,46 +233,30 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
     } },
 
   // Your look, at the end: your real resume, in your own design or one of ours (2026-12-19).
-  { id: 'keep', ask: 'Here’s your resume. Keep this look, or try another?', help: 'This is your resume, built from your bullet vault. Tap any design to see your own words in it. Your cover letters will match.',
-    body: () => '<div id="looks" class="stack">' + working('Laying out your resume…') + '</div>',
+  { id: 'keep', ask: 'Pick a look for your resumes.', help: 'Keep the design you already use, or try one of ours. Your cover letters will match. Next, we’ll show it working on a real job.',
+    body: () => '<div id="looks" class="stack">' + working('Getting your designs…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#looks');
       const [{ looks, chosen, keep }, designs] = await Promise.all([call('design.looks'), call('own.designs').catch(() => [])]);
       const byId = Object.fromEntries(looks.map((l) => [l.id, l]));
       // Your own look comes first, unless you already chose one of ours.
       let pick = designs.length && keep !== false ? `own:${designs[0].id}` : chosen && byId[chosen] ? `look:${chosen}` : `look:${looks[0].id}`;
-      let showAll = pick.startsWith('look:') && looks.findIndex((l) => `look:${l.id}` === pick) > 2;
-      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-      const ownCard = (x) => `<button type="button" class="look look-thumb" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>Yours</b><span class="tiny muted">${x.count > 1 ? `Used in ${x.count} of your resumes` : esc(x.name.replace(/\.(pdf|docx?|png|jpe?g|webp)$/i, ''))}</span></button>`;
-      const ourCard = (l, i) => `<button type="button" class="look look-thumb${i > 2 ? ' look-more' : ''}" data-pick="look:${l.id}" aria-pressed="false"${i > 2 && !showAll ? ' hidden' : ''}><span class="sheet-wrap"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`;
-      box.innerHTML = `<div class="look-end">
-<div class="look-big" id="bigview" aria-live="polite"></div>
-<div class="stack">
-${designs.length ? `<section class="stack-s"><h3>From your resumes</h3><p class="small muted">We found ${plural(designs.length, 'design', 'designs')} in your resumes${designs.length > 1 ? '. Pick the one to keep' : ''}.</p><div class="look-grid">${designs.map(ownCard).join('')}</div></section>` : ''}
-<section class="stack-s"><h3>${designs.length ? 'Or try one of ours' : 'Our designs'}</h3><div class="look-grid">${looks.map(ourCard).join('')}</div>${looks.length > 3 ? `<button type="button" class="btn small link" data-more ${showAll ? 'hidden' : ''}>See all ${looks.length} designs</button>` : ''}</section>
-<p class="small muted">Want to tweak it? Our resume editor works with your design or ours: layout, fonts, colors and spacing. It’s in Profile, Resume design, any time.</p>
-</div></div>`;
+      const showAll = pick.startsWith('look:') && looks.findIndex((l) => `look:${l.id}` === pick) > 3;
+      const ownCard = (x) => `<button type="button" class="look look-thumb" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>Your design</b><span class="tiny muted">${x.count > 1 ? `In ${x.count} of your resumes` : 'From your resume'}</span></button>`;
+      const ourCard = (l, i) => `<button type="button" class="look look-thumb${i > 3 ? ' look-more' : ''}" data-pick="look:${l.id}" aria-pressed="false"${i > 3 && !showAll ? ' hidden' : ''}><span class="sheet-wrap"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`;
+      box.innerHTML = `${designs.length ? `<section class="stack-s"><h3>Yours</h3><div class="look-grid look-grid-4">${designs.map(ownCard).join('')}</div></section>` : ''}
+<section class="stack-s"><h3>${designs.length ? 'Ours' : 'Our designs'}</h3><div class="look-grid look-grid-4">${looks.map(ourCard).join('')}</div>${looks.length > 4 ? `<button type="button" class="btn small link" data-more ${showAll ? 'hidden' : ''}>See all ${looks.length}</button>` : ''}</section>`;
       box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = byId[f.dataset.doc].resume; });
       const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
-      const thumbs = {};
       designs.forEach(async (x) => {
         const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`);
-        thumbs[x.id] = t; if (!t || !slot) { if (slot) slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">Word file</span>'; return; }
+        if (!t || !slot) { if (slot) slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">Word file</span>'; return; }
         try { slot.append(t.mime === 'application/pdf' ? await pdfFirstPage(t.base64, slot.clientWidth * 2) : Object.assign(new Image(), { src: `data:${t.mime};base64,${t.base64}`, alt: '' })); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">No preview</span>'; }
-        if (pick === `own:${x.id}`) paintBig();
       });
-      const big = box.querySelector('#bigview');
-      async function paintBig() {
-        const [kind, id] = pick.split(':');
-        if (kind === 'look') { big.innerHTML = `<div class="dz-mini big-sheet"><iframe tabindex="-1" title="Your resume in ${esc(byId[id].label)}" scrolling="no"></iframe></div><p class="tiny muted">${esc(byId[id].label)}, with your words.</p>`; big.querySelector('iframe').srcdoc = byId[id].resume; fit(); return; }
-        const t = thumbs[id];
-        big.innerHTML = `<div class="dz-mini own-thumb big-sheet" id="bigown">${t ? '' : '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">Loading your design…</span>'}</div><p class="tiny muted">Your original. Next, we rebuild it with your words, fonts and all, and show the two side by side.</p>`;
-        if (t) { const slot = big.querySelector('#bigown'); try { slot.append(t.mime === 'application/pdf' ? await pdfFirstPage(t.base64, slot.clientWidth * 2) : Object.assign(new Image(), { src: `data:${t.mime};base64,${t.base64}`, alt: '' })); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">We couldn’t show a preview of this file.</span>'; } }
-      }
       const label = () => box.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pick === pick)));
-      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; label(); paintBig(); }));
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; label(); }));
       box.querySelector('[data-more]')?.addEventListener('click', (e) => { box.querySelectorAll('.look-more').forEach((x) => { x.hidden = false; }); e.currentTarget.hidden = true; fit(); });
-      label(); fit(); paintBig(); window.addEventListener('resize', fit, { passive: true });
+      label(); fit(); window.addEventListener('resize', fit, { passive: true });
       el.__pick = () => pick;
     },
     async next(el) {
@@ -281,13 +265,52 @@ ${designs.length ? `<section class="stack-s"><h3>From your resumes</h3><p class=
       const [kind, id] = pick.split(':');
       if (kind === 'look') { await call('own.choose', { keep: false }); await call('design.applyPreset', { id }); return; }
       await call('own.choose', { keep: true });
+      const cur = await call('own.get');
+      if (cur.own?.template && cur.own.from?.id === id) return; // already rebuilt
       await call('own.start', { id });
+      // Rebuild their design now; the sample on the next step waits for it.
+      ownBuilding = call('own.build').then(() => call('own.use', { on: true })).catch(() => {});
+    } },
+
+  { id: 'sample', ask: 'Let’s see it work.', help: 'Pick one of the jobs you added and we’ll tailor your resume to it, in your look. Every line comes from your bullet vault.', skip: 'Skip for now',
+    body: (st) => '<div id="samplebox" class="stack">' + working('Getting your jobs…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#samplebox');
+      const want = await call('want.get');
+      const jobs = (want.examples || []).filter((x) => x.text && (x.title || x.company));
+      if (!jobs.length) { box.innerHTML = '<p class="muted">Once you’ve added a job with its description, we can show you a tailored resume here. You’ll see one for every job you apply to.</p>'; return; }
+      let pick = want.sample?.exampleId && jobs.some((j) => j.id === want.sample.exampleId) ? want.sample.exampleId : jobs[0].id;
+      const kindLabel = { interviewed: 'Interviewed', reach: 'Dream job' };
+      box.innerHTML = `<div class="sample-jobs" role="radiogroup" aria-label="Pick a job">${jobs.map((j) => `<button type="button" class="sample-job" role="radio" data-job="${j.id}" aria-checked="false"><b>${esc(j.title || 'Job')}</b><span>${esc(j.company || '')}</span>${kindLabel[j.kind] ? tag(kindLabel[j.kind], 'info') : ''}</button>`).join('')}</div>
+<div class="row"><button type="button" class="btn primary" data-show>Tailor my resume</button></div>
+<div id="sampleout"></div>`;
+      const out = box.querySelector('#sampleout');
+      const mark = () => box.querySelectorAll('[data-job]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.job === pick)));
+      box.querySelectorAll('[data-job]').forEach((b) => (b.onclick = () => { pick = b.dataset.job; mark(); }));
+      const show = async (again) => {
+        out.innerHTML = working('Tailoring your resume to this job…');
+        try {
+          if (ownBuilding) { out.innerHTML = working('Rebuilding your design, then tailoring…'); await ownBuilding; ownBuilding = null; }
+          const r = await call('docs.sample', { exampleId: pick, again });
+          out.innerHTML = `<div class="sample-sheet"><iframe title="Your resume, tailored to ${esc(r.title || 'this job')}"></iframe></div>
+<p class="small sample-cap">Tailored to <b>${esc(r.title || 'this job')}</b>${r.company ? ` at ${esc(r.company)}` : ''}. You’ll get one like this, plus a cover letter, for every job you apply to.</p>`;
+          const f = out.querySelector('iframe'), sheet = out.querySelector('.sample-sheet');
+          // Show the whole resume at full length, scaled to fit the screen; the page scrolls, not the frame.
+          const size = () => { let h = 1056; try { h = Math.max(f.contentDocument.documentElement.scrollHeight, 1056); } catch { /* keep a page */ } const k = Math.min(1, sheet.clientWidth / 816); f.style.height = h + 'px'; f.style.transform = `scale(${k})`; sheet.style.height = Math.ceil(h * k) + 'px'; };
+          f.onload = size; window.addEventListener('resize', size, { passive: true });
+          f.srcdoc = r.html;
+        } catch (e) { out.innerHTML = `<div class="note alert" role="alert">${esc(e.message)}</div>`; }
+      };
+      box.querySelector('[data-show]').onclick = () => show(false);
+      mark();
+      if (want.sample?.exampleId === pick) show(false);
     } },
 
   { id: 'fonts', when: () => false, // fonts now sit on the rebuild screen, beside the preview (2026-12-19) ask: 'A font or two to check.', help: 'For any font we don’t have, we use the closest free one, shown below. Want your exact font? Open its steps and upload it, now or later in Profile, Resume design.', skip: 'Do this later',
     body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
 
-  { id: 'design', when: (st) => st.keep === true, ask: 'Here’s your design, rebuilt.', help: 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.', custom: true },
+  // Setup no longer shows the side-by-side rebuild; it lives in Profile, Resume design (2026-12-19).
+  { id: 'design', when: () => false, ask: 'Here’s your design, rebuilt.', help: 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.', custom: true },
 
   { id: 'connect', when: () => false, // Margo uses its built-in or server key; nobody connects Claude
     ask: 'Now let’s connect Claude.', help: 'Claude is what reads your files and writes for you. During testing, you use your own Claude API key. It takes about 3 minutes, and then we’ll read everything you’ve added.',
@@ -301,7 +324,7 @@ ${designs.length ? `<section class="stack-s"><h3>From your resumes</h3><p class=
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your resume', ['keep', 'fonts', 'design']]];
+const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your resume', ['keep', 'sample', 'fonts', 'design']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : SECTIONS[i][0]; };
 
 export async function render(root, params, app) {
@@ -358,7 +381,6 @@ ${dev && !back ? `<div class="dev-skip">
       try { st = await q.enter(); q._entered = true; } catch (e) { body.innerHTML = `<div class="note alert">${esc(e.message)}</div>`; foot.innerHTML = navButtons(q, idx); return; }
     }
     if (q.id === 'rate') return rateScreen(body, foot);
-    if (q.id === 'keep') root.querySelector('.page').classList.add('wide-body');
     if (q.id === 'design' && st.keep) {
       root.querySelector('.page').classList.add('wide-body');
       foot.innerHTML = '';
@@ -643,7 +665,7 @@ function wireAiTips(box) {
   }));
 }
 // One place to paste or upload: a single box with the upload button inside, and drop a file anywhere on it.
-function pasteSlot({ text, file, placeholder, accept, kinds, min = 140, status = '' }) {
+function pasteSlot({ text, file, placeholder, accept, kinds, min = 96, status = '' }) {
   return `<div class="slot"><textarea class="${text}" placeholder="${placeholder}" style="min-height:${min}px" aria-label="${placeholder}"></textarea>
 <div class="slot-foot"><label class="slot-upload"><span aria-hidden="true">↑</span> Upload a file<input type="file" class="sr ${file}" accept="${accept}"></label><span class="tiny">${kinds}, or drop it here</span></div>${status}</div>`;
 }
@@ -659,7 +681,8 @@ const GATHER_PROMPT = "I'm setting up Margo, an app that helps me job hunt. Plea
 
 let fitExtra = 0;
 let writingExtra = 0;
-let letterExtra = 0; // extra empty cover letter slots opened with + Add another
+let letterExtra = 0;
+let ownBuilding = null; // the rebuild of their own design, started when they pick it // extra empty cover letter slots opened with + Add another
 let writingDials = false;
 
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
