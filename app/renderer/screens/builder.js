@@ -80,7 +80,7 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
     body: (st) => `<div class="row"><b>${st.fit.length} of 4 added</b>${st.fit.length >= 2 ? tag(st.fit.length >= 4 ? 'Nice' : 'Enough to go on', 'good') : '<span class="small muted">at least 2</span>'}</div>${jobAdder(st.fit, 'fit')}`, mount: (el, st, ui) => wireAdder(el, 'fit', ui),
     async next(el, st) { const added = await (el.__commitAll?.() || 0); if (st.fit.length + added < 2) { if (added) el.__repaint?.(); toast('Add at least 2 jobs so we can tell what fits.', true); return false; } } },
 
-  { id: 'reach', ask: 'In a dream world, what job would you want?', help: 'Optional, but it helps. Paste a posting for your dream job, or just describe it. Plenty of people get hired without matching every line of a posting, so knowing where you’re headed lets us aim a little higher, not only at what you’ve done before. We’ll show you a few like it, not a flood.', skip: 'Skip for now', optional: true,
+  { id: 'reach', ask: 'In a dream world, what job would you want?', help: 'Optional, but it helps. Knowing where you’re headed lets us aim a little higher, not only at what you’ve done before. We’ll show you a few like it, not a flood.', skip: 'Skip for now', optional: true,
     body: (st) => jobAdder(st.reach, 'reach', 1), mount: (el, st, ui) => wireAdder(el, 'reach', ui), leave: () => call('builder.prepareWants').catch(() => {}) },
 
   { id: 'pay', ask: 'What’s the lowest pay you’d take?', help: 'We don’t want to send you jobs you’re not into. Jobs that pay less get hidden; jobs that don’t list pay still show up.', skip: 'I’d rather not say',
@@ -637,8 +637,8 @@ function jobAdder(list, kind, max) {
   // The easy way first (2026-12-19): type the company and the job title, and we look for the posting.
   // Pasting a link or the description is the backup, folded away.
   const finder = `<div class="card tight stack adder finder">
-<div class="grid-s"><label class="field">Company<input id="memco" autocomplete="off" placeholder="${kind === 'interviewed' ? 'Where you interviewed' : 'e.g. Patagonia'}"></label><label class="field">Job title<input id="memtitle" autocomplete="off" placeholder="Roughly is fine"></label></div>
-<div class="row"><button class="btn secondary" data-act="findold" data-busy="Looking for it…">Find it</button><span class="tiny muted">We search the company’s job site and the web for you.</span></div>
+<div class="grid-s"><label class="field"><span>Company${kind === 'reach' ? ' <span class="muted" style="font-weight:400">(optional)</span>' : ''}</span><input id="memco" autocomplete="off" placeholder="${kind === 'interviewed' ? 'Where you interviewed' : kind === 'reach' ? 'Dream employer, if any' : 'e.g. Patagonia'}"></label><label class="field">Job title<input id="memtitle" autocomplete="off" placeholder="Roughly is fine"></label></div>
+<div class="row"><button class="btn secondary" data-act="findold" data-busy="Looking for it…">Find it</button>${kind === 'reach' ? '<button class="btn" data-act="addmemory" data-busy="Adding…">Just add the title</button>' : ''}<span class="tiny muted">We search the company’s job site and the web for you.</span></div>
 <div id="memfound" class="stack"></div>
 <div class="stack hidden" id="memtell">
 <label class="field">What the job was about <span class="muted">(optional)</span><textarea id="memtext" placeholder="Jot it down loosely: what you’d have done, who you’d work with, the tools, anything you remember." style="min-height:110px"></textarea></label>
@@ -654,6 +654,9 @@ ${list.length < 4 ? `${finder}
 ${list.length + open < 4 ? '<div class="row"><button class="btn" data-act="morejob">+ Add another job</button></div>' : ''}</div></details>` : ''}`;
   }
   if (kind === 'interviewed') return `${full ? '' : `${finder}<details class="paste-instead"><summary>Have the posting? Paste it instead</summary>${postingCard(0, null, false)}</details>`}
+<div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
+  if (kind === 'reach') return `${full ? '' : `<div id="dreamideas" class="stack-s">${working('Thinking of a few for you…')}</div>
+<div class="hidden stack" id="dreamelse">${finder}<details class="paste-instead"><summary>Have a posting or want to describe it? Paste it instead</summary>${postingCard(0, null, true)}</details></div>`}
 <div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
   return `${full ? '' : postingCard(0, null, kind === 'reach')}
 <div class="list" id="joblist" ${list.length ? '' : 'hidden'}>${list.map((x) => jobRow(x, kind)).join('')}</div>`;
@@ -709,7 +712,7 @@ function wireAdder(el, kind, ui) {
     tellus: () => { el.querySelector('#memtell').classList.remove('hidden'); el.querySelector('#memtext').focus(); },
     findold: (b) => act(b, async () => {
       const company = el.querySelector('#memco').value.trim(), title = el.querySelector('#memtitle').value.trim();
-      if (!company || !title) throw new Error('Add the company and the job title, and we’ll look for the posting.');
+      if (!company || !title) throw new Error(kind === 'reach' && title ? 'Add a company to look for a posting, or press Just add the title.' : 'Add the company and the job title, and we’ll look for the posting.');
       const box = el.querySelector('#memfound');
       const found = await call('want.findPosting', { company, title, kind });
       el.__found = found;
@@ -728,11 +731,19 @@ ${f.description ? `<p class="small">${esc(f.description.slice(0, 280))}${f.descr
     }),
     addmemory: (b) => act(b, async () => {
       const company = el.querySelector('#memco').value.trim(), title = el.querySelector('#memtitle').value.trim(), notes = el.querySelector('#memtext').value.trim();
-      if (!company || !title) throw new Error('Add the company and the job title. The rest can be loose.');
+      if (!title || (!company && kind !== 'reach')) throw new Error(kind === 'reach' ? 'Add the job title.' : 'Add the company and the job title. The rest can be loose.');
       await add({ company, title, notes });
       ui.repaint();
     }),
   });
+  // Dream job: a few ideas from their own history, plus Something else.
+  const ideasBox = el.querySelector('#dreamideas');
+  if (ideasBox) call('want.dreamIdeas').then((ideas) => {
+    if (!ideas.length) { ideasBox.innerHTML = ''; el.querySelector('#dreamelse')?.classList.remove('hidden'); return; }
+    ideasBox.innerHTML = `<p class="small">A few ideas from your background. Tap one, or pick Something else.</p><div class="dream-ideas">${ideas.map((x, i) => `<button type="button" class="dream-idea" data-idea="${i}"><b>${esc(x.title)}</b>${x.why ? `<span class="tiny muted">${esc(x.why)}</span>` : ''}</button>`).join('')}<button type="button" class="dream-idea dream-else" data-else><b>Something else</b><span class="tiny muted">Tell us the job, and we’ll look for it.</span></button></div>`;
+    ideasBox.querySelectorAll('[data-idea]').forEach((b) => (b.onclick = () => act(b, async () => { const x = ideas[Number(b.dataset.idea)]; await add({ title: x.title, notes: x.why }); ui.repaint(); })));
+    ideasBox.querySelector('[data-else]').onclick = (e) => { e.currentTarget.setAttribute('aria-pressed', 'true'); const box = el.querySelector('#dreamelse'); box.classList.remove('hidden'); box.querySelector('#memtitle')?.focus(); };
+  }).catch(() => { ideasBox.innerHTML = ''; el.querySelector('#dreamelse')?.classList.remove('hidden'); });
   const speak = el.querySelector('#memspeak');
   if (speak) {
     if (canSpeak()) { speak.append(micButton(el.querySelector('#memtext'))); speak.insertAdjacentHTML('beforeend', '<span class="tiny muted">Talk it through. We’ll type as you speak.</span>'); }

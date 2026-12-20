@@ -552,7 +552,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       // From memory, when the posting is gone: the company, the title and loose notes in their own words.
       if (company || title) {
         company = String(company || '').trim().slice(0, 120); title = String(title || '').trim().slice(0, 120);
-        if (!company || !title) throw new UserError('Add the company and the job title.');
+        if (!title || (!company && kind !== 'reach')) throw new UserError('Add the company and the job title.');
         url = /^https?:\/\//.test(url) ? url : '';
         const rec = { id: id('x_'), kind, title, company, text: String(notes || text || '').trim().slice(0, 12000), ...(url ? { url, found: true } : { fromMemory: true }) };
         store().update('want', (w) => { w.examples.push(rec); });
@@ -599,6 +599,16 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return rec;
     },
     // The posting is gone: search the web for it, or the closest one at that company.
+    'want.dreamIdeas': async () => {
+      const w = store().get('want');
+      const key = w.examples.filter((x) => x.kind !== 'reach').map((x) => x.id).join(',');
+      if (w.dreamIdeas?.length && w.dreamIdeasKey === key) return w.dreamIdeas;
+      if (!claudeReady()) return [];
+      let ideas = [];
+      try { ideas = await ai.dreamIdeas(claude(), { profile: store().get('profile'), examples: w.examples.filter((x) => x.kind !== 'reach') }); } catch { ideas = []; }
+      if (ideas.length) store().update('want', (x) => { x.dreamIdeas = ideas; x.dreamIdeasKey = key; });
+      return ideas;
+    },
     'want.findPosting': async ({ company, title, kind }) => {
       company = String(company || '').trim(); title = String(title || '').trim();
       if (!company || !title) throw new UserError('Add the company and the job title first.');

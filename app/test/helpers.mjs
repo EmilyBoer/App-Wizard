@@ -20,6 +20,7 @@ export function fakeClaude(overrides = {}) {
   const answer = (system, content) => {
     const text = typeof content === 'string' ? content : JSON.stringify(content);
     for (const [k, fn] of Object.entries(overrides)) if (system.includes(k)) return fn(system, content);
+    if (system.includes('Suggest 4 aspirational next jobs')) return { ideas: [{ title: 'Director of Digital Content', why: 'You already run the website and the publishing calendar for six programs.' }, { title: 'Senior Content Strategist', why: 'A step up from the strategy work you lead at Meridian.' }, { title: 'Web Product Manager', why: 'Your CMS move and launch planning are product work.' }, { title: 'Content Operations Lead', why: 'You built the calendar and trained 12 people to publish.' }] };
     if (system.includes('You sort files someone uploaded')) {
       if (text.includes('JOB POSTING')) return { kind: 'job_posting', summary: 'A job you want', text: 'Content Strategist at Lumen Public Radio. Own the website and CMS.', jobPosting: { title: 'Content Strategist', company: 'Lumen Public Radio' } };
       if (text.includes('LINKEDIN')) return { kind: 'linkedin', summary: 'Your LinkedIn profile', text: 'Jordan Lee LinkedIn. Content Strategist Meridian Parks Foundation Jan 2021 - Present. Trained 12 coworkers to publish their own pages.' };

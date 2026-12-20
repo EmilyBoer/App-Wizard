@@ -326,6 +326,14 @@ Write answers in the first person, in the person's own voice: plain words, short
 Be honest about gaps: say what they haven't done, then what carries over.`;
 
 /** Look for a job posting that may have expired: the original, an archived or reposted copy, or the closest current one at that company. */
+// Dream job ideas from their own history: a step up, a related move, a pivot their skills support. Titles only, never claims. (2026-12-19)
+export async function dreamIdeas(claude, { profile, examples }) {
+  const system = `Suggest 4 aspirational next jobs for this person: a realistic step up in seniority, a related move, and a pivot that their real skills support. Base it only on their work history and the jobs they said fit. Use common, searchable job titles. For each, one short plain sentence on why it fits them, naming real work from their history. No hype words.
+Shape: {"ideas":[{"title":string,"why":string}]}`;
+  const out = await claude.json({ system, content: `Work history:\n${JSON.stringify(slimProfile(profile)).slice(0, 9000)}\n\nJobs they said fit:\n${(examples || []).map((x) => `${x.title}${x.company ? ` at ${x.company}` : ''}`).join('\n')}`, maxTokens: 600 });
+  return (out.ideas || []).filter((x) => x && x.title).slice(0, 4).map((x) => ({ title: String(x.title).slice(0, 80), why: String(x.why || '').slice(0, 200) }));
+}
+
 export async function findPosting(claude, { company, title, open = false }) {
   const system = `${open ? 'Someone wants to apply to a job and gave us the company and the job title. Search the web for the current, open posting: the company\'s own careers page or its hiring system (Greenhouse, Lever, Ashby, Workday and the like) first, then job boards. If that exact job is closed, the closest current opening at the same company with a very similar title.' : 'Someone interviewed for a job and the posting is gone. Search the web for it: the original posting, a copy on a job board or archive, a repost, or the closest current opening at the same company with the same or a very similar title.'}
 Only list postings you actually found and opened. Never invent a posting, a link or a duty. If you find nothing, return an empty list.
