@@ -877,3 +877,6 @@ label.field input::placeholder, label.field textarea::placeholder { font-weight:
 .dream-idea .muted { color: var(--mist); }
 .dream-else { border-style: dashed; }
 @media (max-width: 720px) { .dream-ideas { grid-template-columns: minmax(0, 1fr); } }
+/* Narrow setup steps sit centered on the wider page; text stays left-aligned inside the column (Emily, 2026-12-19). */
+.setup-page h1, .setup-page .setup-help, .setup-page > #qbody, .setup-page > #qfoot { margin-left: auto; margin-right: auto; width: 100%; }
+.setup-page.wide-body > #qbody { margin-left: 0; margin-right: 0; }
