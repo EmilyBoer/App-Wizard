@@ -208,20 +208,35 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
       writingExtra = 0;
     } },
 
-  { id: 'letters', ask: 'Got a cover letter you’re proud of?', help: 'Drop in one or two you’ve sent. We’ll learn how you open, how you tell a story and how you sign off, so the letters we write sound like yours.', skip: 'I don’t have one',
-    body: (st) => { const ls = st.voice.samples.filter((x) => x.kind === 'letter'); return `${ls.length < 2 ? aiTip('letters', 'Can’t find one?', 'ask it to dig up cover letters you’ve sent, then paste one here.') : ''}<div class="stack-s"><textarea id="ltext" placeholder="Paste a cover letter" style="min-height:160px"></textarea>
-<div class="row"><button class="btn secondary" data-act="addl" data-busy="Saving…">Add this</button><label class="btn">Or choose a file<input type="file" class="sr" id="lfile" accept=".pdf,.docx,.txt,.md"></label></div></div>
-${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}`; },
+  { id: 'letters', ask: 'Add a few cover letters you’re proud of.', help: 'We’ll learn how you open, how you talk about your work and how you tell a story, so the letters we write sound like yours.', skip: 'I don’t have any',
+    body: (st) => {
+      const ls = st.voice.samples.filter((x) => x.kind === 'letter');
+      const open = Math.max(2 - ls.length, 0) + letterExtra;
+      return `${ls.length < 2 ? aiTip('letters', 'Can’t find them?', 'ask it to dig up cover letters you’ve sent, then paste them here.') : ''}
+${ls.length ? `<div class="list">${ls.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
+${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-lslot><h3>Cover letter ${ls.length + i + 1}</h3>
+<label class="field">Paste it here<textarea class="l-text" placeholder="The whole letter, from the greeting to your sign-off." style="min-height:140px"></textarea></label>
+<div class="or" aria-hidden="true"><span>or</span></div>
+<div class="row"><label class="btn">Upload a file<input type="file" class="sr l-file" accept=".pdf,.docx,.txt,.md"></label><span class="tiny muted">PDF, Word or text</span></div></div>`).join('')}
+<div class="row"><button class="btn" data-act="morel">+ Add another cover letter</button></div>`;
+    },
     mount(el, st, ui) {
-      el.querySelector('#lfile').onchange = async (e) => { const [file] = await readFiles(e.target.files); try { await call('voice.addFile', { file, kind: 'letter' }); ui.repaint(); } catch (ex) { toast(ex.message, true); } };
+      el.querySelectorAll('.l-file').forEach((f) => (f.onchange = async (e) => { const [file] = await readFiles(e.target.files); try { await call('voice.addFile', { file, kind: 'letter' }); ui.repaint(); } catch (ex) { toast(ex.message, true); } }));
       on(el, {
-        addl: (b) => act(b, async () => { const t = el.querySelector('#ltext').value.trim(); if (!t) throw new Error('Paste a cover letter first.'); await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' }); ui.repaint(); }),
+        morel: (b) => act(b, async () => {
+          // Keep anything already pasted before adding a slot.
+          for (const t of [...el.querySelectorAll('.l-text')].map((x) => x.value.trim()).filter(Boolean)) await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' });
+          letterExtra = 1; ui.repaint();
+        }),
         rml: async (b) => { await call('voice.removeSample', { id: b.dataset.id }); ui.repaint(); },
       });
     },
+    // Continue saves every slot that has a letter in it.
     async next(el) {
-      const t = el.querySelector('#ltext').value.trim();
-      if (t) await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' });
+      for (const t of [...el.querySelectorAll('.l-text')].map((x) => x.value.trim()).filter(Boolean)) {
+        await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' });
+      }
+      letterExtra = 0;
     } },
 
   // Your look, at the end: your real resume, in your own design or one of ours (2026-12-19).
@@ -634,6 +649,7 @@ const GATHER_PROMPT = "I'm setting up Margo, an app that helps me job hunt. Plea
 
 let fitExtra = 0;
 let writingExtra = 0;
+let letterExtra = 0; // extra empty cover letter slots opened with + Add another
 let writingDials = false;
 
 const BLOCKED = /linkedin\.com|indeed\.com|glassdoor\.com|ziprecruiter\.com/i;
