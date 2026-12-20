@@ -233,7 +233,8 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
     } },
 
   // Your look, at the end: your real resume, in your own design or one of ours (2026-12-19).
-  { id: 'keep', ask: 'Pick a look for your resumes.', help: 'Keep the design you already use, or try one of ours. Your cover letters will match. Next, we’ll show it working on a real job.',
+  // Setup no longer asks for a design (Emily, December 19): we use their newest resume's, on the next step.
+  { id: 'keep', when: () => false, ask: 'Pick a look for your resumes.', help: 'Keep the design you already use, or try one of ours. Your cover letters will match. Next, we’ll show it working on a real job.',
     body: () => '<div id="looks" class="stack">' + working('Getting your designs…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#looks');
@@ -272,13 +273,15 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
       ownBuilding = call('own.build').then(() => call('own.use', { on: true })).catch(() => {});
     } },
 
-  { id: 'sample', ask: 'Let’s see it work.', help: 'Pick one of the jobs you added and we’ll tailor your resume to it, in your look. Every line comes from your bullet vault.', skip: 'Skip for now',
+  { id: 'sample', ask: 'Let’s see it work.', help: 'Pick one of the jobs you added and we’ll tailor your resume to it, in the design from your newest resume. Every line comes from your bullet vault.', skip: 'Skip for now',
     body: (st) => '<div id="samplebox" class="stack">' + working('Getting your jobs…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#samplebox');
       const want = await call('want.get');
       const jobs = (want.examples || []).filter((x) => x.text && (x.title || x.company));
       if (!jobs.length) { box.innerHTML = '<p class="muted">Once you’ve added a job with its description, we can show you a tailored resume here. You’ll see one for every job you apply to.</p>'; return; }
+      // Their design: the newest resume's, rebuilt in the background while they pick a job.
+      const looking = call('own.autoPick').catch(() => null);
       let pick = want.sample?.exampleId && jobs.some((j) => j.id === want.sample.exampleId) ? want.sample.exampleId : jobs[0].id;
       const kindLabel = { interviewed: 'Interviewed', reach: 'Dream job' };
       box.innerHTML = `<div class="sample-jobs" role="radiogroup" aria-label="Pick a job">${jobs.map((j) => `<button type="button" class="sample-job" role="radio" data-job="${j.id}" aria-checked="false"><b>${esc(j.title || 'Job')}</b><span>${esc(j.company || '')}</span>${kindLabel[j.kind] ? tag(kindLabel[j.kind], 'info') : ''}</button>`).join('')}</div>
@@ -290,10 +293,16 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
       const show = async (again) => {
         out.innerHTML = working('Tailoring your resume to this job…');
         try {
-          if (ownBuilding) { out.innerHTML = working('Rebuilding your design, then tailoring…'); await ownBuilding; ownBuilding = null; }
+          out.innerHTML = working('Getting your design ready, then tailoring…');
+          const look = await looking;
+          out.innerHTML = working('Tailoring your resume to this job…');
           const r = await call('docs.sample', { exampleId: pick, again });
+          const lookLine = !look ? 'Want a different look? Try our designs any time in Resume design.'
+            : look.kind === 'own' ? `We used the design from your newest resume. Want ${look.others ? (look.others > 1 ? 'one of your other designs' : 'your other design') + ', or one of ours' : 'one of our designs instead'}? Switch any time in Resume design.`
+            : look.fallback ? `We couldn’t rebuild your resume’s design, so this is our ${esc(look.label)} design. Try your own or any of ours in Resume design.`
+            : `This is our ${esc(look.label)} design. Switch any time in Resume design.`;
           out.innerHTML = `<div class="sample-sheet"><iframe title="Your resume, tailored to ${esc(r.title || 'this job')}"></iframe></div>
-<p class="small sample-cap">Tailored to <b>${esc(r.title || 'this job')}</b>${r.company ? ` at ${esc(r.company)}` : ''}. You’ll get one like this, plus a cover letter, for every job you apply to.</p>`;
+<p class="small sample-cap">Tailored to <b>${esc(r.title || 'this job')}</b>${r.company ? ` at ${esc(r.company)}` : ''}. You’ll get one like this, plus a cover letter, for every job you apply to.</p><p class="small sample-cap">${lookLine}</p>`;
           const f = out.querySelector('iframe'), sheet = out.querySelector('.sample-sheet');
           // Show the whole resume at full length, scaled to fit the screen; the page scrolls, not the frame.
           const size = () => { let h = 1056; try { h = Math.max(f.contentDocument.documentElement.scrollHeight, 1056); } catch { /* keep a page */ } const k = Math.min(1, sheet.clientWidth / 816); f.style.height = h + 'px'; f.style.transform = `scale(${k})`; sheet.style.height = Math.ceil(h * k) + 'px'; };

@@ -431,10 +431,33 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
           const box = m.mime === 'application/pdf' ? (Buffer.from(m.raw, 'base64').toString('latin1').match(/\/MediaBox\s*\[\s*([\d.\s-]+)\]/) || [])[1]?.trim().split(/\s+/).map((n) => Math.round(Number(n))).join(',') : '';
           if (fams.length) sig = `${m.mime === 'application/pdf' ? 'pdf' : 'doc'}|${fams.join('+')}|${box || ''}`;
         } catch { /* unreadable: its own design */ }
+        const n = newness(m);
         const g = groups.get(sig);
-        if (g) { g.count += 1; g.ids.push(m.id); } else groups.set(sig, { id: m.id, name: m.name, mime: m.mime, added: m.added, count: 1, ids: [m.id] });
+        if (g) { g.count += 1; g.ids.push(m.id); if (newer(n, g.newness)) Object.assign(g, { id: m.id, name: m.name, mime: m.mime, added: m.added, newness: n }); }
+        else groups.set(sig, { id: m.id, name: m.name, mime: m.mime, added: m.added, count: 1, ids: [m.id], newness: n });
       }
-      return [...groups.values()];
+      // Newest first (Emily, December 19): the resume with the latest work on it, then the file's own date, then the one added last.
+      return [...groups.values()].sort((a, b) => (newer(a.newness, b.newness) ? -1 : newer(b.newness, a.newness) ? 1 : 0)).map(({ newness: _n, ...g }) => g);
+    },
+    // Setup picks the design for them: their newest resume's, rebuilt. If that can't be done, one of ours, and we say so.
+    'own.autoPick': async () => {
+      const d = store().get('design');
+      if (d.keep === false) return { kind: 'ours', label: PRESETS[d.template]?.label || 'Classic' };
+      const designs = methods['own.designs']();
+      const others = Math.max(designs.length - 1, 0);
+      if (d.mode === 'own' && d.own?.template) return { kind: 'own', others };
+      const top = designs.find((x) => x.mime === 'application/pdf' || x.mime.includes('word') || x.mime.includes('officedocument'));
+      if (top) {
+        try {
+          methods['own.choose']({ keep: true }); methods['own.start']({ id: top.id });
+          await methods['own.build']();
+          methods['own.use']({ on: true });
+          return { kind: 'own', others };
+        } catch { /* fall back to ours */ }
+      }
+      methods['design.applyPreset']({ id: 'classic' });
+      store().update('design', (x) => { x.keep = false; x.auto = true; });
+      return { kind: 'ours', label: PRESETS.classic.label, fallback: true, others: designs.length };
     },
     'own.get': () => { const d = store().get('design'); return { mode: d.mode || 'template', keep: d.keep ?? null, own: d.own ? slimOwn(d.own) : null }; },
     // Setup answer: keep my design (true) or pick a new one (false).
@@ -1310,3 +1333,15 @@ function SAMPLE_RESUME(contact) {
     education: [{ degree: 'Your Degree', field: 'Field', school: 'Your School', year: '2012' }],
   };
 }
+
+// How recent a resume is: the latest year of work on it ("present" counts as this year), then the file's own date, then when it was added.
+function newness(m) {
+  const yr = new Date().getFullYear();
+  const t = String(m.text || '');
+  const years = [...t.matchAll(/\b(19[6-9]\d|20[0-4]\d)\b/g)].map((x) => Number(x[1])).filter((y) => y <= yr);
+  const work = /\b(present|current|now)\b/i.test(t) ? yr : years.length ? Math.max(...years) : 0;
+  let file = '';
+  try { if (m.mime === 'application/pdf') file = (Buffer.from(m.raw, 'base64').toString('latin1').match(/\/(?:ModDate|CreationDate)\s*\(D:(\d{8,14})/) || [])[1] || ''; } catch { /* no date */ }
+  return [work, file, String(m.added || '')];
+}
+function newer(a, b) { for (let i = 0; i < 3; i++) { if (a[i] > b[i]) return true; if (a[i] < b[i]) return false; } return false; }
