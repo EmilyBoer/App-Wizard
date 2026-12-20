@@ -173,11 +173,7 @@ ${(st.want.suggestedTitles || []).filter((x) => x.accepted == null).length ? `<b
       return `<div class="row"><b>${mine.length} added</b><span class="small muted">${mine.length >= 3 ? 'Lovely. Add more if you like.' : '3 is the sweet spot. Add as many as you like; the more we read, the more it sounds like you.'}</span></div>
 ${mine.length < 3 ? aiTip('samples', 'Don’t feel like digging?', 'ask it to find a few things you wrote, then paste them here.') : ''}
 ${mine.length ? `<div class="list">${mine.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Your writing', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${words(x.text) || x.words || 0} words</div></div><button class="btn small" data-act="rmw" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wslot><h3>Sample ${mine.length + i + 1}</h3>
-<label class="field">Paste something you wrote<textarea class="w-text" placeholder="An email, a post, a note. A couple of paragraphs is plenty." style="min-height:110px"></textarea></label>
-<div class="or" aria-hidden="true"><span>or</span></div>
-<div class="row"><label class="btn">Upload a file<input type="file" class="sr w-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word, text or a screenshot</span></div>
-<p class="small w-status" role="status" aria-live="polite"></p></div>`).join('')}
+${Array.from({ length: open }, (_, i) => `<div data-wslot>${pasteSlot({ text: 'w-text', file: 'w-file', placeholder: (mine.length + i) ? 'Paste another thing you wrote' : 'Paste something you wrote: an email, a post, a note', accept: '.pdf,.docx,.txt,.md,.png,.jpg,.jpeg', kinds: 'PDF, Word, text or a screenshot', min: 120, status: '<p class="small w-status" role="status" aria-live="polite"></p>' })}</div>`).join('')}
 <div class="row"><button class="btn" data-act="morew">+ Add ${mine.length || open ? 'another' : 'a sample'}</button>${mine.length ? '' : '<button class="btn" data-act="nosamples">I don’t have writing samples</button>'}</div>`;
     },
     mount(el, st, ui) {
@@ -214,10 +210,7 @@ ${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-wsl
       const open = Math.max(2 - ls.length, 0) + letterExtra;
       return `${ls.length < 2 ? aiTip('letters', 'Can’t find them?', 'ask it to dig up cover letters you’ve sent, then paste them here.') : ''}
 ${ls.length ? `<div class="list">${ls.map((x, i) => `<div class="item"><b>${i + 1}</b>${tag('Cover letter', 'info')}<div class="grow"><div>${esc(x.name)}</div><div class="small muted">${String(x.text || '').split(/\s+/).filter(Boolean).length || x.words || 0} words</div></div><button class="btn small" data-act="rml" data-id="${x.id}">Remove</button></div>`).join('')}</div>` : ''}
-${Array.from({ length: open }, (_, i) => `<div class="card tight stack" data-lslot><h3>Cover letter ${ls.length + i + 1}</h3>
-<label class="field">Paste it here<textarea class="l-text" placeholder="The whole letter, from the greeting to your sign-off." style="min-height:140px"></textarea></label>
-<div class="or" aria-hidden="true"><span>or</span></div>
-<div class="row"><label class="btn">Upload a file<input type="file" class="sr l-file" accept=".pdf,.docx,.txt,.md"></label><span class="tiny muted">PDF, Word or text</span></div></div>`).join('')}
+${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l-text', file: 'l-file', placeholder: (ls.length + i) ? 'Paste another cover letter' : 'Paste a cover letter, from the greeting to your sign-off', accept: '.pdf,.docx,.txt,.md', kinds: 'PDF, Word or text' })}</div>`).join('')}
 <div class="row"><button class="btn" data-act="morel">+ Add another cover letter</button></div>`;
     },
     mount(el, st, ui) {
@@ -378,7 +371,7 @@ ${dev && !back ? `<div class="dev-skip">
     dirty = false;
     body.oninput = () => { dirty = true; };
     q.mount?.(body, st, ui);
-    wireAiTips(body);
+    wireAiTips(body); wireDrops(body);
     body.querySelector('input:not([type=hidden]):not([type=file]), textarea')?.focus();
   }
 
@@ -636,14 +629,31 @@ const AI_PROMPTS = { samples: SAMPLES_PROMPT, letters: LETTERS_PROMPT, interview
 // One tip, everywhere people would otherwise have to dig: copy a ready-made request into their own Claude or ChatGPT.
 // Margo never reads anyone's inbox itself. (Emily, 2026-12-19: "give them that option every time.")
 function aiTip(key, lead, rest) {
-  return `<div class="note info small stack-s ai-tip"><span><b>${lead}</b> If your email or documents are connected to Claude or ChatGPT, ${rest}</span><div class="row"><button type="button" class="btn small secondary" data-aiprompt="${key}">Copy the request</button><span class="tiny" data-copied role="status"></span></div></div>`;
+  return `<div class="ai-tip"><p><b>${lead}</b> If your email or documents are connected to Claude or ChatGPT, ${rest}</p>
+<div class="ai-tip-acts"><button type="button" class="btn secondary small" data-aiopen="claude" data-aiprompt="${key}">Ask Claude</button><button type="button" class="btn secondary small" data-aiopen="chatgpt" data-aiprompt="${key}">Ask ChatGPT</button><span class="tiny" data-copied role="status">We open it with the request written for you.</span></div></div>`;
 }
+const AI_SITES = { claude: 'https://claude.ai/new?q=', chatgpt: 'https://chatgpt.com/?q=' };
 function wireAiTips(box) {
-  box.querySelectorAll('[data-aiprompt]').forEach((b) => (b.onclick = async () => {
+  box.querySelectorAll('[data-aiopen]').forEach((b) => (b.onclick = async () => {
+    const text = AI_PROMPTS[b.dataset.aiprompt];
     const said = b.parentElement.querySelector('[data-copied]');
-    try { await navigator.clipboard.writeText(AI_PROMPTS[b.dataset.aiprompt]); said.textContent = 'Copied. Paste it into Claude or ChatGPT.'; }
-    catch { said.textContent = 'Your browser blocked copying. Try again, or allow clipboard access.'; }
+    // Also copy it, in case the site doesn't fill it in.
+    try { await navigator.clipboard.writeText(text); said.textContent = 'Opened in a new tab. It’s copied too, in case you need to paste it.'; } catch { said.textContent = 'Opened in a new tab.'; }
+    window.open(AI_SITES[b.dataset.aiopen] + encodeURIComponent(text), '_blank', 'noopener');
   }));
+}
+// One place to paste or upload: a single box with the upload button inside, and drop a file anywhere on it.
+function pasteSlot({ text, file, placeholder, accept, kinds, min = 140, status = '' }) {
+  return `<div class="slot"><textarea class="${text}" placeholder="${placeholder}" style="min-height:${min}px" aria-label="${placeholder}"></textarea>
+<div class="slot-foot"><label class="slot-upload"><span aria-hidden="true">↑</span> Upload a file<input type="file" class="sr ${file}" accept="${accept}"></label><span class="tiny">${kinds}, or drop it here</span></div>${status}</div>`;
+}
+function wireDrops(box) {
+  box.querySelectorAll('.slot').forEach((sl) => {
+    const input = sl.querySelector('input[type=file]');
+    sl.ondragover = (e) => { e.preventDefault(); sl.classList.add('over'); };
+    sl.ondragleave = () => sl.classList.remove('over');
+    sl.ondrop = (e) => { e.preventDefault(); sl.classList.remove('over'); if (!e.dataTransfer?.files?.length) return; input.files = e.dataTransfer.files; input.dispatchEvent(new Event('change')); };
+  });
 }
 const GATHER_PROMPT = "I'm setting up Margo, an app that helps me job hunt. Please search everywhere you can reach: my Gmail, my Google Drive, and the files on my computer if you have access. Tell me at the start which of these you can reach, and skip the rest. Go back 5 to 10 years and be thorough: check sent mail, attachments, and letters pasted into the body of an email. Download each file you find and give it to me right here in this chat, named clearly (for example \"Resume - Acme (Mar 2024).pdf\"), so I can save them all at once. For a letter written in the body of an email, save the text as its own file. If you can't download something, give me its name, date and a link instead. Group them under these headings, newest first, and don't change, summarize or rewrite anything.\n\n1. Resumes: every resume or CV of mine I've made or sent in roughly the last 10 years, including old versions and ones tailored to a specific job. Look for attachments and documents with \"resume\", \"CV\" or my name in the title. Only my own: skip resumes I edited or reviewed for other people.\n2. Cover letters: every cover letter I've written or sent for my own applications, including ones pasted into the body of an email. Skip ads and newsletters about cover letters.\n3. My own writing: 3 to 5 longer things I wrote myself in a normal, natural voice, like a long email to a friend or coworker, a post, a bio or a project write-up. Skip anything written by someone else or by AI.\n4. Job postings: job descriptions I saved, sent to myself or got from a recruiter, and the postings for jobs I applied to or interviewed for. Save each description as its own file named with the company, the job title and the date. If only a link survives, give me the link.\n5. LinkedIn: my LinkedIn profile link (linkedin.com/in/…), if it appears anywhere, such as an email signature or a LinkedIn notification.\n\nSkip anything that isn't about my work or job search, like leases, receipts or medical forms. Open each email and check the attachment's real file name before listing it. At the end, list anything you couldn't open. Don't send, share, delete or move anything.";
 
