@@ -880,3 +880,11 @@ label.field input::placeholder, label.field textarea::placeholder { font-weight:
 /* Narrow setup steps sit centered on the wider page; text stays left-aligned inside the column (Emily, 2026-12-19). */
 .setup-page h1, .setup-page .setup-help, .setup-page > #qbody, .setup-page > #qfoot { margin-left: auto; margin-right: auto; width: 100%; }
 .setup-page.wide-body > #qbody { margin-left: 0; margin-right: 0; }
+/* Sliders draw themselves, so the browser can't recolor them on hover or press (Emily, 2026-12-19). */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--mist); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--mist); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--pink); border: 2px solid var(--plum-night); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--pink); border: 2px solid var(--plum-night); }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { background: var(--pink); }
+input[type=range]:hover::-moz-range-thumb, input[type=range]:active::-moz-range-thumb { background: var(--pink); }
