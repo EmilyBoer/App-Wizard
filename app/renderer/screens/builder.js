@@ -73,38 +73,6 @@ ${li.length ? `<div class="files">${li.map((m) => `<div class="file"><span class
       if (p.conflicts.some((c) => c.chosen == null)) { toast('Settle the things that don’t match first. Pick whichever is right, or type it.', true); return false; }
     } },
 
-  { id: 'keep', ask: 'Pick your look.', help: 'Now it’s time to choose the style of your resume: keep one of yours, or pick one of ours. Your cover letters will match it. Don’t worry, you can change it any time in our resume editor under Profile, Resume design, and fine-tune it until it looks just right.',
-    body: () => '<div id="looks" class="stack">' + working('Laying out your resume in every style…') + '</div>',
-    async mount(el) {
-      const box = el.querySelector('#looks');
-      const [{ looks, chosen }, sources] = await Promise.all([call('design.looks'), call('own.sources')]);
-      let pick = chosen && chosen !== 'own' ? `look:${chosen}` : null;
-      box.innerHTML = `<div class="look-cols">
-<section class="stack-s"><h3>Your resumes</h3>${sources.length ? `<div class="looks one">${sources.map((x) => `<button type="button" class="look look-own" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>${esc(x.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''))}</b><span class="btn small primary look-cta">Keep this design</span></button>`).join('')}</div><p class="tiny muted">We rebuild yours, fonts and all, then show it next to the original so you can compare.</p>` : '<p class="small muted">Add a resume as a PDF to keep its design.</p>'}</section>
-<section class="stack-s"><h3>Our designs</h3><div class="looks one">${looks.map((l) => `<button type="button" class="look" data-pick="look:${l.id}" aria-pressed="${pick === `look:${l.id}`}"><span class="sheet-wrap"><span class="sheets" tabindex="-1"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:resume"></iframe></span><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}:letter"></iframe></span></span></span><span class="tiny muted">Scroll for the cover letter</span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span><span class="btn small primary look-cta">Use this design</span></button>`).join('')}</div></section></div>`;
-      sources.forEach(async (x) => { const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`); if (!t || !slot) return; if (t.mime === 'application/pdf') { try { slot.append(await pdfFirstPage(t.base64, slot.clientWidth * 2)); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">We couldn’t show a preview of this file.</span>'; } } else slot.innerHTML = `<img src="data:${t.mime};base64,${t.base64}" alt="">`; });
-      const docs = Object.fromEntries(looks.flatMap((l) => [[`${l.id}:resume`, l.resume], [`${l.id}:letter`, l.letter]]));
-      box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = docs[f.dataset.doc]; });
-      const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
-      fit(); window.addEventListener('resize', fit, { passive: true });
-      const label = () => box.querySelectorAll('[data-pick]').forEach((x) => { const on = x.dataset.pick === pick; x.setAttribute('aria-pressed', String(on)); const c = x.querySelector('.look-cta'); if (c) c.textContent = on ? 'Selected' : x.dataset.pick.startsWith('own:') ? 'Keep this design' : 'Use this design'; });
-      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; label(); })); label();
-      el.__pick = () => pick;
-    },
-    async next(el) {
-      const pick = el.__pick?.();
-      if (!pick) { toast('Pick a look. You can change it any time.', true); return false; }
-      const [kind, id] = pick.split(':');
-      if (kind === 'look') { await call('own.choose', { keep: false }); await call('design.applyPreset', { id }); return; }
-      await call('own.choose', { keep: true });
-      await call('own.start', { id });
-    } },
-
-  { id: 'fonts', when: (st) => st.keep === true && st.ownFonts > 0, ask: 'Here are your resume’s fonts.', help: 'For any font we don’t have, we use the closest free one, shown below. Want your exact font? Open its steps and upload it, now or later in Profile, Resume design.', skip: 'Do this later',
-    body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
-
-  { id: 'design', ask: (st) => (st.keep ? 'Here’s your design, rebuilt.' : 'Now make it yours.'), help: (st) => (st.keep ? 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.' : 'Fine-tune the layout, colors, fonts and spacing. Your cover letter changes with it, so the two always match. Don’t worry, you can change any of this later in Profile, Resume design.'), custom: true },
-
   { id: 'interviewed', ask: 'Have you interviewed anywhere recently?', help: 'Even if it was in the past few years and didn’t work out. It’s a strong sign of where you fit, because an employer already pulled you in.', skip: 'I haven’t had interviews lately',
     body: (st) => jobAdder(st.interviewed, 'interviewed'), mount: (el, st, ui) => wireAdder(el, 'interviewed', ui) },
 
@@ -255,6 +223,63 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
       if (t) await call('voice.addSample', { text: t, name: `Cover letter (${t.split(/\s+/).slice(0, 5).join(' ')}…)`, kind: 'letter' });
     } },
 
+  // Your look, at the end: your real resume, in your own design or one of ours (2026-12-19).
+  { id: 'keep', ask: 'Here’s your resume. Keep this look, or try another?', help: 'This is your resume, built from your bullet vault. Tap any design to see your own words in it. Your cover letters will match.',
+    body: () => '<div id="looks" class="stack">' + working('Laying out your resume…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#looks');
+      const [{ looks, chosen, keep }, designs] = await Promise.all([call('design.looks'), call('own.designs').catch(() => [])]);
+      const byId = Object.fromEntries(looks.map((l) => [l.id, l]));
+      // Your own look comes first, unless you already chose one of ours.
+      let pick = designs.length && keep !== false ? `own:${designs[0].id}` : chosen && byId[chosen] ? `look:${chosen}` : `look:${looks[0].id}`;
+      let showAll = pick.startsWith('look:') && looks.findIndex((l) => `look:${l.id}` === pick) > 2;
+      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+      const ownCard = (x) => `<button type="button" class="look look-thumb" data-pick="own:${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>Yours</b><span class="tiny muted">${x.count > 1 ? `Used in ${x.count} of your resumes` : esc(x.name.replace(/\.(pdf|docx?|png|jpe?g|webp)$/i, ''))}</span></button>`;
+      const ourCard = (l, i) => `<button type="button" class="look look-thumb${i > 2 ? ' look-more' : ''}" data-pick="look:${l.id}" aria-pressed="false"${i > 2 && !showAll ? ' hidden' : ''}><span class="sheet-wrap"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`;
+      box.innerHTML = `<div class="look-end">
+<div class="look-big" id="bigview" aria-live="polite"></div>
+<div class="stack">
+${designs.length ? `<section class="stack-s"><h3>From your resumes</h3><p class="small muted">We found ${plural(designs.length, 'design', 'designs')} in your resumes${designs.length > 1 ? '. Pick the one to keep' : ''}.</p><div class="look-grid">${designs.map(ownCard).join('')}</div></section>` : ''}
+<section class="stack-s"><h3>${designs.length ? 'Or try one of ours' : 'Our designs'}</h3><div class="look-grid">${looks.map(ourCard).join('')}</div>${looks.length > 3 ? `<button type="button" class="btn small link" data-more ${showAll ? 'hidden' : ''}>See all ${looks.length} designs</button>` : ''}</section>
+<p class="small muted">Want to tweak it? Our resume editor works with your design or ours: layout, fonts, colors and spacing. It’s in Profile, Resume design, any time.</p>
+</div></div>`;
+      box.querySelectorAll('[data-doc]').forEach((f) => { f.srcdoc = byId[f.dataset.doc].resume; });
+      const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
+      const thumbs = {};
+      designs.forEach(async (x) => {
+        const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`);
+        thumbs[x.id] = t; if (!t || !slot) { if (slot) slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">Word file</span>'; return; }
+        try { slot.append(t.mime === 'application/pdf' ? await pdfFirstPage(t.base64, slot.clientWidth * 2) : Object.assign(new Image(), { src: `data:${t.mime};base64,${t.base64}`, alt: '' })); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">No preview</span>'; }
+        if (pick === `own:${x.id}`) paintBig();
+      });
+      const big = box.querySelector('#bigview');
+      async function paintBig() {
+        const [kind, id] = pick.split(':');
+        if (kind === 'look') { big.innerHTML = `<div class="dz-mini big-sheet"><iframe tabindex="-1" title="Your resume in ${esc(byId[id].label)}" scrolling="no"></iframe></div><p class="tiny muted">${esc(byId[id].label)}, with your words.</p>`; big.querySelector('iframe').srcdoc = byId[id].resume; fit(); return; }
+        const t = thumbs[id];
+        big.innerHTML = `<div class="dz-mini own-thumb big-sheet" id="bigown">${t ? '' : '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">Loading your design…</span>'}</div><p class="tiny muted">Your original. Next, we rebuild it with your words, fonts and all, and show the two side by side.</p>`;
+        if (t) { const slot = big.querySelector('#bigown'); try { slot.append(t.mime === 'application/pdf' ? await pdfFirstPage(t.base64, slot.clientWidth * 2) : Object.assign(new Image(), { src: `data:${t.mime};base64,${t.base64}`, alt: '' })); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:16px;color:var(--plum)">We couldn’t show a preview of this file.</span>'; } }
+      }
+      const label = () => box.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pick === pick)));
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; label(); paintBig(); }));
+      box.querySelector('[data-more]')?.addEventListener('click', (e) => { box.querySelectorAll('.look-more').forEach((x) => { x.hidden = false; }); e.currentTarget.hidden = true; fit(); });
+      label(); fit(); paintBig(); window.addEventListener('resize', fit, { passive: true });
+      el.__pick = () => pick;
+    },
+    async next(el) {
+      const pick = el.__pick?.();
+      if (!pick) { toast('Pick a look. You can change it any time.', true); return false; }
+      const [kind, id] = pick.split(':');
+      if (kind === 'look') { await call('own.choose', { keep: false }); await call('design.applyPreset', { id }); return; }
+      await call('own.choose', { keep: true });
+      await call('own.start', { id });
+    } },
+
+  { id: 'fonts', when: () => false, // fonts now sit on the rebuild screen, beside the preview (2026-12-19) ask: 'A font or two to check.', help: 'For any font we don’t have, we use the closest free one, shown below. Want your exact font? Open its steps and upload it, now or later in Profile, Resume design.', skip: 'Do this later',
+    body: () => '<div id="fontsbox" class="stack"></div>', mount: (el) => fontsPanel(el.querySelector('#fontsbox')) },
+
+  { id: 'design', when: (st) => st.keep === true, ask: 'Here’s your design, rebuilt.', help: 'Your original is on the left, our rebuild on the right with the same words. Tell us anything that looks different and we’ll fix it.', custom: true },
+
   { id: 'connect', when: () => false, // Margo uses its built-in or server key; nobody connects Claude
     ask: 'Now let’s connect Claude.', help: 'Claude is what reads your files and writes for you. During testing, you use your own Claude API key. It takes about 3 minutes, and then we’ll read everything you’ve added.',
     body: () => `<div class="stack"><a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" class="btn secondary" style="align-self:flex-start">Sign in to Claude Console to get a key</a>
@@ -267,7 +292,7 @@ ${ls.length ? `<div class="list">${ls.map((x) => `<div class="item">${tag('Cover
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Your resume', ['keep', 'fonts', 'design']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']]];
+const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your resume', ['keep', 'fonts', 'design']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : SECTIONS[i][0]; };
 
 export async function render(root, params, app) {
@@ -303,10 +328,10 @@ export async function render(root, params, app) {
     const q = list[idx];
     call('setup.go', { step: app.overview.setup.step, at: q.id }).catch(() => {});
     const pct = Math.round((idx / (list.length - 1)) * 100);
-    root.innerHTML = `<div class="page" style="max-width:760px;padding-top:32px">
+    root.innerHTML = `<div class="page setup-page" style="padding-top:32px">
 <div class="stack-s"><div class="row between"><span class="eyebrow">${back ? 'Profile' : `${sectionOf(q.id)} · Step ${idx + 1} of ${list.length}`}${q.optional && !back ? ' · Optional' : ''}</span>${back ? '<a href="#/profile" class="small">Back to Profile</a>' : ''}</div>
 <div style="height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--spark-deep);border-radius:999px"></div></div></div>
-<div><h1 style="margin-top:24px">${typeof q.ask === 'function' ? q.ask(st) : q.ask}</h1><p class="muted" style="font-size:18px;line-height:28px">${typeof q.help === 'function' ? q.help(st) : q.help}</p></div>
+<div><h1 style="margin-top:24px">${typeof q.ask === 'function' ? q.ask(st) : q.ask}</h1><p class="muted setup-help" style="font-size:18px;line-height:28px">${typeof q.help === 'function' ? q.help(st) : q.help}</p></div>
 <div id="qbody" class="stack"></div>
 <div class="foot" id="qfoot"></div>
 ${dev && !back ? `<div class="dev-skip">
@@ -324,13 +349,13 @@ ${dev && !back ? `<div class="dev-skip">
       try { st = await q.enter(); q._entered = true; } catch (e) { body.innerHTML = `<div class="note alert">${esc(e.message)}</div>`; foot.innerHTML = navButtons(q, idx); return; }
     }
     if (q.id === 'rate') return rateScreen(body, foot);
+    if (q.id === 'keep') root.querySelector('.page').classList.add('wide-body');
     if (q.id === 'design' && st.keep) {
-      root.querySelector('.page').style.maxWidth = '1280px';
+      root.querySelector('.page').classList.add('wide-body');
       foot.innerHTML = '';
       await compareView(body, { onSettled: () => { foot.innerHTML = `${idx > 0 && !back ? '<button class="btn" data-act="prev">Back</button>' : ''}<button class="btn primary big" data-act="next">Looks right</button><button class="btn link" data-act="usetpl" style="color:var(--ink-muted)">Pick one of our designs instead</button>`; } });
       return;
     }
-    if (q.id === 'design') { root.querySelector('.page').style.maxWidth = '1280px'; body.innerHTML = working('Loading the preview…'); foot.innerHTML = navButtons(q, idx); await embedPage(body, 5, app, { title: false }); return; }
     if (q.id === 'done') return doneScreen(body, foot);
     body.innerHTML = q.body(st, ui);
     foot.innerHTML = navButtons(q, idx);

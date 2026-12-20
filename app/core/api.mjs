@@ -9,7 +9,7 @@ import { makeClaude } from './claude.mjs';
 import { makeMailer, MAIL } from './mail.mjs';
 import * as ai from './ai.mjs';
 import { prepareFile, fontInfo, mimeFor } from './files.mjs';
-import { pdfFonts, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
+import { pdfFonts, pdfColors, docxFonts, docxLayoutXml, fontStatus, closestFont, familyFromName } from './fonts.mjs';
 import { mergeProfile, settleConflict, decideUnderselling, addBullet, pendingCount, yearsOfExperience, similar, vaultChecks, cleanConflicts, addAltTitles, reopenConflict } from './profile.mjs';
 import { rankJobs, parsePay, payLabel, bucket, EMPLOYER_TYPES, WORK_TYPES } from './match.mjs';
 import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, mergeRules, learningSummary } from './learn.mjs';
@@ -419,6 +419,23 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     // Resumes we can rebuild: PDFs, Word files and screenshots.
     'own.sources': () => store().get('materials').list.filter((m) => !m.problem && (m.kind === 'resume' || m.waiting) && (m.mime === 'application/pdf' || /^image\//.test(m.mime) || m.original))
       .map((m) => ({ id: m.id, name: m.name, mime: m.mime, added: m.added })).reverse(),
+    // The distinct designs among your resumes: versions that share fonts and page size count as one design,
+    // shown once with how many resumes use it (newest first).
+    'own.designs': () => {
+      const list = store().get('materials').list.filter((m) => !m.problem && (m.kind === 'resume' || m.waiting) && (m.mime === 'application/pdf' || /^image\//.test(m.mime) || m.original));
+      const groups = new Map();
+      for (const m of [...list].reverse()) {
+        let sig = `file:${m.id}`;
+        try {
+          const fams = (m.mime === 'application/pdf' ? pdfFonts(m.raw) : m.original ? docxFonts(m.original) : []).map((f) => f.family.toLowerCase()).sort();
+          const box = m.mime === 'application/pdf' ? (Buffer.from(m.raw, 'base64').toString('latin1').match(/\/MediaBox\s*\[\s*([\d.\s-]+)\]/) || [])[1]?.trim().split(/\s+/).map((n) => Math.round(Number(n))).join(',') : '';
+          if (fams.length) sig = `${m.mime === 'application/pdf' ? 'pdf' : 'doc'}|${fams.join('+')}|${box || ''}`;
+        } catch { /* unreadable: its own design */ }
+        const g = groups.get(sig);
+        if (g) { g.count += 1; g.ids.push(m.id); } else groups.set(sig, { id: m.id, name: m.name, mime: m.mime, added: m.added, count: 1, ids: [m.id] });
+      }
+      return [...groups.values()];
+    },
     'own.get': () => { const d = store().get('design'); return { mode: d.mode || 'template', keep: d.keep ?? null, own: d.own ? slimOwn(d.own) : null }; },
     // Setup answer: keep my design (true) or pick a new one (false).
     'own.choose': ({ keep }) => store().update('design', (d) => { d.keep = Boolean(keep); if (!keep && d.mode === 'own') d.mode = 'template'; }),
@@ -443,7 +460,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       progress('own', 'Rebuilding your design…');
       const fontsForCss = d.own.fonts.map((f) => f.family);
       const out = await ai.rebuildDesign(claude(), { ...src, fonts: fontsForCss });
-      const built = checkRebuild(out);
+      let built = checkRebuild(out);
       // Fonts the rebuild uses that the file didn't list (screenshots, mostly).
       store().update('design', (x) => {
         const uploaded = [...new Set((x.customFonts || []).map((f) => f.family))];
@@ -452,6 +469,19 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
         Object.assign(x.own, built, { sample: cleanSample(out.sample), leftOut: out.leftOut || [], note: out.note || '', rounds: 1, built: now().toISOString() });
         x.mode = 'own';
       });
+      // Check it before anyone sees it; one fix round if the color or any lines are off.
+      let { notes, missing } = rebuildIssues(store().get('design').own);
+      if (notes.length) {
+        progress('own', 'Checking colors and every line against your original…');
+        try {
+          const cur = store().get('design').own;
+          const fix = await ai.compareDesign(claude(), { ...src, fonts: fontsForCss, current: cur, notes: notes.join('\n') });
+          const fixed = checkRebuild(fix);
+          store().update('design', (x) => { Object.assign(x.own, fixed, { sample: cleanSample(fix.sample) || x.own.sample, rounds: 2, lastFixes: fix.differences || [] }); });
+          ({ missing } = rebuildIssues(store().get('design').own));
+        } catch { /* the first rebuild still stands */ }
+      }
+      store().update('design', (x) => { x.own.missing = missing.slice(0, 25); });
       return slimOwn(store().get('design').own);
     },
     // Step 3: look again with a picture of the rebuild (and anything the person noticed) and fix differences.
@@ -462,6 +492,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const out = await ai.compareDesign(claude(), { ...ownSource(d.own), fonts: d.own.fonts.map((f) => f.family), current: d.own, snapshot, notes });
       const built = checkRebuild(out);
       store().update('design', (x) => { x.own.history = [...(x.own.history || []).slice(-2), { css: x.own.css, template: x.own.template, background: x.own.background, letterHead: x.own.letterHead, margin: x.own.margin }]; Object.assign(x.own, built, { rounds: (x.own.rounds || 1) + 1, lastFixes: out.differences || [], note: out.note || x.own.note }); });
+      { const { missing } = rebuildIssues(store().get('design').own); store().update('design', (x) => { x.own.missing = missing.slice(0, 25); }); }
       return slimOwn(store().get('design').own);
     },
     'own.undo': () => store().update('design', (x) => { const prev = x.own?.history?.pop(); if (prev) Object.assign(x.own, prev); }),
@@ -470,7 +501,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const d = store().get('design');
       if (!d.own?.template) return { html: '' };
       const p = store().get('profile');
-      const resume = sample && d.own.sample ? d.own.sample : { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 4).map((r) => ({ ...r, bullets: r.bullets.slice(0, 4) })), skills: p.skills.slice(0, 12).map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = sample && d.own.sample ? d.own.sample : { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
       return { html: ownResumeHtml(resume, normalizeDesign({ ...d, mode: 'own' })) };
     },
     'own.thumb': ({ id: mid }) => { const m = store().get('materials').list.find((x) => x.id === mid); return m && m.raw && (m.mime === 'application/pdf' || /^image\//.test(m.mime)) ? { mime: m.mime, base64: m.raw } : null; },
@@ -484,7 +515,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'design.approveCanva': ({ approved }) => store().update('design', (d) => { if (d.canva) d.canva.approved = approved; if (!approved) d.canva = null; }),
     'design.preview': ({ override } = {}) => {
       const p = store().get('profile');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 4).map((r) => ({ ...r, bullets: r.bullets.slice(0, 4) })), skills: p.skills.slice(0, 12).map((s) => s.name), education: p.education, certifications: p.certifications };
+      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((s) => s.name), education: p.education, certifications: p.certifications };
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       const design = override ? { ...store().get('design'), ...override } : store().get('design');
       // The cover letter is the resume's pair: same name, fonts and colors, previewed underneath.
@@ -494,7 +525,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     // Pick your look: every design filled with your own history, each with its matching cover letter (they're a pair).
     'design.looks': () => {
       const p = store().get('profile'), base = store().get('design');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 3).map((r) => ({ ...r, bullets: r.bullets.slice(0, 3) })), skills: p.skills.slice(0, 10).map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       const { letter, job } = SAMPLE_LETTER;
       const looks = Object.entries(PRESETS).map(([k, v]) => {
@@ -508,7 +539,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const keep = store().get('design');
       if (!keep.own?.template) return {};
       const p = store().get('profile');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles.slice(0, 3).map((r) => ({ ...r, bullets: r.bullets.slice(0, 3) })), skills: p.skills.slice(0, 10).map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       return { own: resumeHtml(resume, { ...keep, mode: 'own' }) };
     },
@@ -613,7 +644,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return {
         hasKey: claudeReady(),
         materials: mats.map(({ text, raw, original, ...m }) => m),
-        keep: s.get('design').keep ?? null, ownBuilt: Boolean(s.get('design').own?.template), ownFonts: (s.get('design').own?.fonts || []).length,
+        keep: s.get('design').keep ?? null, ownBuilt: Boolean(s.get('design').own?.template), ownFonts: (s.get('design').own?.fonts || []).length, ownFontsToCheck: (s.get('design').own?.fonts || []).filter((f) => !['free', 'uploaded'].includes(f.status)).length,
         hasResume, profileBuilt: p.roles.length > 0,
         profileStale: hasResume && mats.some((m) => ['resume', 'linkedin', 'review', 'portfolio'].includes(m.kind) && !m.inProfile),
         profile: { contact: p.contact, summary: p.summary || '', roles: p.roles.map((r) => ({ title: r.title, company: r.company, start: r.start, end: r.end, results: r.bullets.length })), skills: p.skills.map((x) => x.name), years: yearsOfExperience(p), checks: pendingCount(p) },
@@ -1110,7 +1141,20 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     const m = store().get('materials').list.find((x) => x.id === own.from.id);
     if (!m) throw new UserError('The resume file for your design was removed. Pick it again.');
     if (m.original) return { docx: docxLayoutXml(m.original) };
-    return { file: { name: m.name, mime: m.mime, base64: m.raw } };
+    let colors = [];
+    if (m.mime === 'application/pdf') { try { colors = pdfColors(m.raw); } catch { colors = []; } }
+    return { file: { name: m.name, mime: m.mime, base64: m.raw }, colors };
+  }
+  // After a rebuild: is the body text the measured color, and is every line of the original there? (2026-12-19)
+  function rebuildIssues(own) {
+    const m = store().get('materials').list.find((x) => x.id === own.from.id);
+    const notes = [];
+    const src = ownSource(own);
+    const body = src.colors?.[0];
+    if (body && body.share >= 0.3 && !String(own.css || '').toLowerCase().includes(body.hex)) notes.push(`The body text in the original is ${body.hex}, measured from the file. Your CSS doesn't use it. Set the body text to exactly ${body.hex}.`);
+    const missing = missingLines(m?.text || '', own.sample);
+    if (missing.length) notes.push(`Your <sample> leaves out lines from the original. Copy every one of these into the sample, in its section: ${missing.slice(0, 25).map((l) => `"${l}"`).join('; ')}`);
+    return { notes, missing };
   }
   // An approved new wording joins the bullet library under the same job, with the same sources.
   // Its facts were already checked against the original line, so only the wording is new.
@@ -1190,6 +1234,21 @@ function checkRebuild(out) {
   const num = (v, def) => Math.min(1.5, Math.max(0.2, Number(v) || def));
   const mg = out.margin || {};
   return { css: String(out.css || ''), template: String(out.template), background: String(out.background || ''), letterHead: String(out.letterHead || ''), margin: { top: num(mg.top, 0.6), right: num(mg.right, 0.6), bottom: num(mg.bottom, 0.6), left: num(mg.left, 0.6) }, fontRoles: out.fontRoles || {} };
+}
+// Lines of the original resume that don't show up anywhere in the rebuild's sample (most of their words missing).
+function missingLines(text, sample) {
+  if (!text || !sample) return [];
+  const words = (t) => String(t).toLowerCase().replace(/[^a-z0-9%$+#.]+/g, ' ').split(' ').filter((w) => w.length > 2);
+  const have = new Set(words(JSON.stringify(sample)));
+  const out = [];
+  for (const raw of String(text).split(/\n+/)) {
+    const line = raw.replace(/^[\s•·\-–*]+/, '').trim();
+    const w = words(line);
+    if (line.length < 18 || w.length < 3) continue;
+    const found = w.filter((x) => have.has(x)).length / w.length;
+    if (found < 0.6 && !out.includes(line)) out.push(line);
+  }
+  return out;
 }
 function cleanSample(x) {
   if (!x || typeof x !== 'object' || !Array.isArray(x.roles)) return null;

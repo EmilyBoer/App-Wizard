@@ -11,6 +11,19 @@ function bind(el, handlers) {
 }
 
 const PAGE = { w: 816, h: 1056 };
+// Every page of a PDF as pictures, the same in every browser (built-in PDF viewers don't show inside pages everywhere).
+let pdfLib;
+async function pdfPages(base64, width) {
+  pdfLib ||= await import(new URL('../vendor/pdfjs/pdf.min.mjs', import.meta.url).href).then((m) => { m.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href; return m; });
+  const doc = await pdfLib.getDocument({ data: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)) }).promise;
+  const out = [];
+  for (let n = 1; n <= Math.min(doc.numPages, 3); n++) {
+    const page = await doc.getPage(n); const vp = page.getViewport({ scale: 1 }); const v = page.getViewport({ scale: Math.max(1, width / vp.width) });
+    const c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.style.cssText = 'width:100%;display:block;' + (n > 1 ? 'border-top:2px dashed var(--plum-night)' : '');
+    await page.render({ canvasContext: c.getContext('2d'), viewport: v }).promise; out.push(c);
+  }
+  return out;
+}
 
 /** Is this font installed on this computer? (Compare text width against two fallbacks.) */
 export function installed(family) {
@@ -105,21 +118,28 @@ export async function compareView(el, { auto = true, onSettled } = {}) {
 </div>
 ${o.note ? `<p class="small">${esc(o.note)}</p>` : ''}
 ${o.lastFixes?.length ? `<div class="note info small"><b>Just fixed:</b> ${o.lastFixes.map(esc).join('; ')}</div>` : ''}
+${(() => { const swap = (o.fonts || []).filter((f) => !['free', 'uploaded'].includes(f.status) && f.use && f.use !== f.family); return swap.length ? `<details class="card tight own-fonts-note"><summary>We’re using ${swap.map((f) => `<b>${esc(f.use)}</b> for ${esc(f.family)}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. Want your original font?</summary><div id="own-fonts" class="stack-s"></div></details>` : ''; })()}
+${o.missing?.length ? `<div class="note att small"><b>${o.missing.length === 1 ? 'One line from your original isn’t' : `${o.missing.length} lines from your original aren’t`} in the rebuild yet.</b> ${o.missing.slice(0, 6).map((l) => `“${esc(l)}”`).join(' · ')}${o.missing.length > 6 ? ' …' : ''} <button type="button" class="btn small link" data-act="addmissing" data-busy="Adding them…">Add them</button></div>` : ''}
 ${o.leftOut?.length ? `<p class="small muted">Left out on purpose: ${o.leftOut.map(esc).join(', ')}. Hiring systems can’t read graphics, so they can hurt more than help.</p>` : ''}
 <div class="card tight stack-s"><label class="field">See something different? Tell us.<textarea id="own-notes" placeholder="e.g. The name should be bigger, the dates are bold in my original, there’s more space between jobs" style="min-height:70px"></textarea></label>
 <div class="row"><button class="btn secondary" data-act="fix" data-busy="Fixing…">Fix it</button>${aw.snapshot ? '<button class="btn" data-act="again" data-busy="Comparing…">Compare again</button>' : ''}${o.canUndo ? '<button class="btn" data-act="undo">Undo last fix</button>' : ''}<button class="btn link" data-act="rebuild" data-busy="Rebuilding…">Start the rebuild over</button>${progressLine}</div></div>`;
     // the original: PDF in the browser's viewer, a picture as is, Word as a note
     const box = el.querySelector('#own-orig');
-    if (orig?.mime === 'application/pdf') { const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(orig.base64), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); box.innerHTML = `<iframe src="${url}#toolbar=0&navpanes=0&view=FitH" title="Your original resume" class="own-pdf"></iframe>`; }
+    if (orig?.mime === 'application/pdf') { box.innerHTML = ''; box.style.aspectRatio = 'auto'; try { for (const c of await pdfPages(orig.base64, box.clientWidth * 2)) box.append(c); } catch { box.innerHTML = '<div class="note muted small" style="margin:16px">We couldn’t draw your original here. Open it next to this window to compare.</div>'; } }
     else if (orig?.mime?.startsWith('image/')) box.innerHTML = `<img src="data:${orig.mime};base64,${orig.base64}" alt="Your original resume">`;
     else box.innerHTML = `<div class="note muted small" style="margin:16px">Word files can’t be shown here. Open ${esc(orig?.name || 'your resume')} next to this window to compare.</div>`;
     const frame = el.querySelector('#own-frame');
     frame.srcdoc = prev.html;
-    const fit = () => { const sheet = frame.closest('.own-sheet'); const sc = sheet.clientWidth / PAGE.w; frame.style.width = PAGE.w + 'px'; frame.style.height = PAGE.h + 'px'; frame.parentElement.style.transform = `scale(${sc})`; sheet.style.height = PAGE.h * sc + 'px'; };
+    // Show the whole rebuild, however long: the sheet grows past one page, with a dashed line where page 2 starts (2026-12-19).
+    const fit = () => { const sheet = frame.closest('.own-sheet'); const sc = sheet.clientWidth / PAGE.w; const docH = Math.max(PAGE.h, frame.contentDocument?.documentElement?.scrollHeight || 0); frame.style.width = PAGE.w + 'px'; frame.style.height = docH + 'px'; frame.parentElement.style.transform = `scale(${sc})`; sheet.style.height = docH * sc + 'px'; sheet.style.aspectRatio = 'auto'; sheet.querySelectorAll('.own-break').forEach((x) => x.remove()); for (let y = PAGE.h; y < docH - 4; y += PAGE.h) { const line = document.createElement('div'); line.className = 'own-break'; line.style.top = y * sc + 'px'; line.innerHTML = '<span>Page ' + (Math.round(y / PAGE.h) + 1) + '</span>'; sheet.append(line); } };
     frame.onload = fit; new ResizeObserver(fit).observe(el.querySelector('.own-compare'));
+    // Fonts live here, beside the preview, instead of on a screen of their own (2026-12-19).
+    const fbox = el.querySelector('#own-fonts');
+    if (fbox) el.querySelector('.own-fonts-note').addEventListener('toggle', function once(e) { if (!e.target.open) return; e.target.removeEventListener('toggle', once); fontsPanel(fbox, { onChange: async () => { st = await call('own.get'); const pv = await call('own.preview'); frame.srcdoc = pv.html; } }); });
     bind(el, {
       fix: (b) => act(b, async () => { const notes = el.querySelector('#own-notes').value.trim(); if (!notes) throw new Error('Tell us what looks different first.'); st.own = await call('own.refine', { notes, snapshot: await snapshot() }); await paint(); }),
       again: (b) => act(b, async () => { st.own = await call('own.refine', { snapshot: await snapshot() }); await paint(); }),
+      addmissing: (b) => act(b, async () => { st.own = await call('own.refine', { notes: `Put these lines from my original back in, in their sections: ${(st.own.missing || []).join('; ')}` }); await paint(); }),
       undo: async () => { await call('own.undo'); st = await call('own.get'); await paint(); },
       rebuild: (b) => act(b, async () => { st.own = await call('own.build'); await paint(); }),
     });

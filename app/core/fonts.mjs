@@ -127,3 +127,48 @@ export function closestFont(family) {
   if (hit) return { family: hit[1], exact: Boolean(hit[2]) };
   return { family: /serif|garamond|times|roman|baskerville|bodoni|didot|book|antiqua|caslon|georgia/.test(lc) && !/sans/.test(lc) ? 'Source Serif 4' : 'Inter', exact: false };
 }
+
+/**
+ * The text colors a PDF really uses, read from its drawing commands (not guessed from a picture),
+ * ranked by how much text is set in each: [{ hex: '#5a5a5a', share: 0.72 }, ...]. (2026-12-19)
+ */
+export function pdfColors(buf) {
+  buf = Buffer.isBuffer(buf) ? buf : Buffer.from(buf, 'base64');
+  const raw = buf.toString('latin1');
+  const streams = [];
+  const re = /stream\r?\n/g; let mm;
+  while ((mm = re.exec(raw))) {
+    const start = mm.index + mm[0].length;
+    const end = raw.indexOf('endstream', start);
+    if (end < 0) break;
+    const dict = raw.slice(Math.max(0, mm.index - 300), mm.index);
+    const head = dict.slice(dict.lastIndexOf('<<'));
+    if (!/\/(Image|FontFile|Length1|XRef)/.test(head)) {
+      if (/\/FlateDecode/.test(head)) { try { const out = zlib.inflateSync(buf.subarray(start, end)); if (out.length < 8e6) streams.push(out.toString('latin1')); } catch { /* not a content stream */ } }
+      else streams.push(raw.slice(start, end));
+    }
+    re.lastIndex = end;
+  }
+  const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
+  const fromNums = (n) => (n.length === 1 ? hex(n[0], n[0], n[0]) : n.length === 3 ? hex(...n) : n.length === 4 ? hex((1 - n[0]) * (1 - n[3]), (1 - n[1]) * (1 - n[3]), (1 - n[2]) * (1 - n[3])) : null);
+  const counts = new Map();
+  const tok = /((?:-?[\d.]+\s+){0,3}-?[\d.]+)\s+(rg|g|k|sc|scn)(?![A-Za-z])|\[((?:[^\]\\]|\\.)*)\]\s*TJ|\(((?:[^()\\]|\\.)*)\)\s*(?:Tj|'|")|<([0-9A-Fa-f\s]+)>\s*Tj|\b(q|Q|BT)\b/g;
+  for (const s of streams) {
+    if (!/\b(Tj|TJ)\b/.test(s)) continue;
+    let fill = '#000000'; const saved = [];
+    for (const m of s.matchAll(tok)) {
+      if (m[2]) { const c = fromNums(m[1].trim().split(/\s+/).map(Number)); if (c) fill = c; continue; }
+      if (m[6] === 'q') { saved.push(fill); continue; }
+      if (m[6] === 'Q') { fill = saved.pop() ?? fill; continue; }
+      if (m[6]) continue;
+      let n = 0;
+      if (m[3] != null) { for (const p of m[3].matchAll(/\(((?:[^()\\]|\\.)*)\)|<([0-9A-Fa-f\s]+)>/g)) n += p[1] != null ? p[1].replace(/\\./g, 'x').length : p[2].replace(/\s/g, '').length / 4; }
+      else if (m[4] != null) n = m[4].replace(/\\./g, 'x').length;
+      else if (m[5] != null) n = m[5].replace(/\s/g, '').length / 4;
+      if (n > 0) counts.set(fill, (counts.get(fill) || 0) + n);
+    }
+  }
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  if (!total) return [];
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([h, n]) => ({ hex: h, share: Math.round((n / total) * 100) / 100 })).filter((c) => c.share >= 0.005);
+}

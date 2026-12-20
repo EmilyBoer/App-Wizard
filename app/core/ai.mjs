@@ -538,6 +538,9 @@ Answer in exactly these tagged parts:
 <background>…(may be empty)</background>
 <letterhead>the name and contact part of the template, styled the same, for cover letters</letterhead>`;
 
+// Text colors read from the PDF itself: facts, not guesses from the picture (2026-12-19).
+const COLOR_FACTS = (colors) => (colors?.length ? `\n\nText colors measured from the original file (exact; trust these over what the picture looks like): ${colors.map((c, i) => `${c.hex} (${Math.round(c.share * 100)}% of the text${i === 0 ? ', the body text' : ''})`).join(', ')}. Use these exact hex values: body text in ${colors[0].hex}; headings, the name, dates and links in whichever of the others they use. Don't darken gray text to black.` : '');
+
 function readTagged(text) {
   const part = (k) => { const m = String(text).match(new RegExp(`<${k}>([\\s\\S]*?)</${k}>`, 'i')); return m ? m[1].trim() : ''; };
   let info = {};
@@ -550,10 +553,10 @@ function readTagged(text) {
 function parseJsonLoose(s) { const t = String(s).trim(); const i = t.search(/[[{]/); return JSON.parse(t.slice(i)); }
 
 /** First rebuild from the original file (PDF or image), or from a Word file's XML. */
-export async function rebuildDesign(claude, { file, docx, fonts }) {
-  const system = `You rebuild a resume's visual design as HTML and CSS, as exactly as possible, so new content can be poured into it.\n\n${REBUILD_RULES(fonts)}
+export async function rebuildDesign(claude, { file, docx, fonts, colors }) {
+  const system = `You rebuild a resume's visual design as HTML and CSS, as exactly as possible, so new content can be poured into it.\n\n${REBUILD_RULES(fonts)}${COLOR_FACTS(colors)}
 <sample>{"contact":{"name","location","phone","email","linkedin","website"},"headline":"","summary":"","roles":[{"title","company","location","start","end","bullets":[{"text"}]}],"skills":[""],"education":[{"degree","field","school","year"}],"certifications":[{"name","year"}]}</sample>
-In <sample>, copy the original resume's own words exactly (dates as written), so we can show your rebuild next to the original with the same text.`;
+In <sample>, copy the original resume's own words exactly (dates as written), every job and every bullet, leaving nothing out, so we can show your rebuild next to the original with the same text.`;
   const content = docx
     ? [{ type: 'text', text: `This is a Word resume. You can't see it, so read the layout from its XML. Sizes: w:sz is half-points (22 = 11pt). Spacing: w:spacing before/after in twentieths of a point; w:line 240 = single. Indents and margins (w:pgMar) are in twips: 1440 per inch. Colors are hex. Tables and tabs show columns and right-aligned dates.\n\nstyles.xml:\n${docx.styles}\n\ndocument.xml:\n${docx.document}` }]
     : [fileBlock(file), { type: 'text', text: 'Rebuild this resume design.' }];
@@ -561,8 +564,8 @@ In <sample>, copy the original resume's own words exactly (dates as written), so
 }
 
 /** Compare a picture of the rebuild with the original and fix what's different. */
-export async function compareDesign(claude, { file, docx, fonts, current, snapshot, notes }) {
-  const system = `You rebuilt a resume's design as HTML and CSS. Now compare your rebuild with the original and fix every visible difference: sizes, spacing, weights, colors, lines, alignment, columns, line breaks in the header. Be precise; small differences matter to the person.\n\n${REBUILD_RULES(fonts)}\nIn <info>, list what you fixed in "differences".`;
+export async function compareDesign(claude, { file, docx, fonts, colors, current, snapshot, notes }) {
+  const system = `You rebuilt a resume's design as HTML and CSS. Now compare your rebuild with the original and fix every visible difference: sizes, spacing, weights, colors, lines, alignment, columns, line breaks in the header. Be precise; small differences matter to the person.\n\n${REBUILD_RULES(fonts)}${COLOR_FACTS(colors)}\nIn <info>, list what you fixed in "differences".`;
   const content = [
     ...(docx ? [{ type: 'text', text: `The original is a Word file (XML below).\n\nstyles.xml:\n${docx.styles.slice(0, 15000)}\n\ndocument.xml:\n${docx.document.slice(0, 40000)}` }] : [{ type: 'text', text: 'The original:' }, fileBlock(file)]),
     ...(snapshot ? [{ type: 'text', text: 'Your rebuild, rendered with the same text:' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: snapshot } }] : []),

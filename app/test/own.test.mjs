@@ -112,3 +112,12 @@ test('LinkedIn link in any form becomes the full profile link', async () => {
   await api.call('materials.add', { files: [{ name: 'Profile.pdf', data: b64('%PDF-1.4') }], defer: true, kind: 'linkedin' });
   assert.equal((await api.call('materials.list'))[0].kind, 'linkedin');
 });
+
+test('pdfColors reads the real text colors from the file, ranked by how much text uses each', async () => {
+  const { pdfColors } = await import('../core/fonts.mjs');
+  const content = 'BT 0.1216 0.1765 0.2392 rg (Jordan Lee) Tj ET\nq BT 0.3529 g (Led the move of 1,200 pages to a new CMS with no missed launches) Tj ET Q\nBT [(Cut page build) -20 (time by half across six markets)] TJ ET';
+  const pdf = `%PDF-1.4\n1 0 obj << /Length ${content.length} >>\nstream\n${content}\nendstream endobj`;
+  const colors = pdfColors(Buffer.from(pdf, 'latin1'));
+  assert.equal(colors[0].hex, '#5a5a5a', 'gray body text is read as gray, not black');
+  assert.ok(colors.some((c) => c.hex === '#1f2d3d'), 'the heading color is found too');
+});
