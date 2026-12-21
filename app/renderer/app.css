@@ -961,14 +961,11 @@ html.light-app :is(.card, .list, .job, .modal, .drawer, .lane) .note,
 html.light-app .cs-glance, html.light-app .card .cs-glance,
 html.light-app .cs-cat[aria-current], html.light-app .cs-flagbox.good, html.light-app .cs-step.first { background: var(--lilac-soft); }
 
-/* Tags and pills, one style everywhere (Emily's pick, option C, December 19–20):
-   pink outline, plum night text, no fill. On dark plum (setup, dark mode): pink outline, pink text. */
+/* Tags and pills, one style everywhere (Emily, December 20, final pick): light pink fill, plum night outline, plum night text.
+   Reads the same on light pages, white boxes and the dark plum. */
 .tag, .tag.good, .tag.new, .tag.info, .tag.muted, .tag.att, .tag.alert, .tag.spark, .pill {
-  background: transparent !important; color: var(--pink) !important; box-shadow: inset 0 0 0 1.5px var(--pink) !important; border: 0;
+  background: var(--pink) !important; color: var(--plum-night) !important; box-shadow: inset 0 0 0 1.5px var(--plum-night) !important; border: 0;
 }
-html.light-app :is(.tag, .tag.good, .tag.new, .tag.info, .tag.muted, .tag.att, .tag.alert, .tag.spark, .pill) { color: var(--plum-night) !important; }
-/* In setup, cream cards sit on the plum: tags inside them use plum night text (pink text on cream is too faint to read). */
-body.building :is(.card, .list, .job, .choice-card, .pick) :is(.tag, .pill) { color: var(--plum-night) !important; }
 
 /* Journey board: each lane gets a thin border (Emily, December 20), saved cards get two plain choices. */
 html.light-app .kanban .lane { box-shadow: inset 0 0 0 1px var(--mist); }
