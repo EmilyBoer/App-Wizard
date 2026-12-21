@@ -59,6 +59,7 @@ Rules:
 - When files use different titles for the same job, keep the newest resume's title as "title" and list every other title from the files in "altTitles". Titles are never a conflict.
 - When files disagree about another fact (start/end date, company name), add a "conflict" with each version and its source. Use the resume's version in the role for now.
 - Keep EVERY result from EVERY file in the role's bullets: resumes old and new, LinkedIn, reviews, case studies, portfolios. This is their bullet vault, and different jobs will use different lines. Only merge true near-duplicates (same result, same facts). Leave "underselling" empty.
+- Keep EVERY other section the person uses, under their own heading, as its own section: e.g. "AI work", "Passion projects", "Projects", "Volunteer", "Awards", "Publications", "Speaking", and grouped skills like "Technical skills: HTML, CSS, JavaScript". Never fold these into a job or into the plain skills list. kind is "tags" for a list of short skills or tools, "items" for things with a name and a line about them.
 - Dates as "YYYY-MM" or "YYYY"; end "present" if current.
 Shape: {
  "contact": {"name","email","phone","location","linkedin","website"},
@@ -67,6 +68,7 @@ Shape: {
  "education": [{"school","degree","field","year","sources":[]}],
  "certifications": [{"name","year","sources":[]}],
  "skills": [{"name","sources":[]}],
+ "sections": [{"title":"their heading, as written","kind":"tags|items","items":[{"name","detail","year","link","sources":[]}]}],
  "conflicts": [{"label":"e.g. Start date at Meridian Parks Foundation","company","field":"start|end|title|company","options":[{"value","source"}]}],
  "underselling": [{"text","company","source"}]
 }`;
@@ -83,7 +85,7 @@ export function slimProfile(p) {
   return {
     contact: p.contact, summary: p.summary,
     roles: (p.roles || []).map((r) => { const ok = [r.title, ...(r.altTitles || [])].filter((t) => !(r.titlesOff || []).includes(t)); return ({ id: r.id, company: r.company, title: ok[0] || r.title, ...(ok.length > 1 ? { altTitles: ok.slice(1) } : {}), start: r.start, end: r.end, location: r.location, bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })) }); }),
-    education: p.education, certifications: p.certifications, skills: (p.skills || []).map((s) => s.name),
+    education: p.education, certifications: p.certifications, skills: (p.skills || []).map((s) => s.name), sections: (p.sections || []).map((x) => ({ title: x.title, kind: x.kind, items: x.items.map((i) => ({ name: i.name, detail: i.detail, year: i.year })) })),
   };
 }
 
@@ -266,7 +268,7 @@ export function verifyResume(draft, profile, voice = {}) {
   if ((draft.skills || []).length !== skills.length) notes.push('Left out skills that aren’t in your profile.');
   const summaryNums = nums(draft.summary).filter((n) => !allBullets(profile).some((b) => nums(b.text).includes(n)));
   const summary = summaryNums.length ? (profile.summary || '') : String(draft.summary || '').replace(/\s*[—–]\s*/g, ', ');
-  return { contact: profile.contact, summary, roles: outRoles, skills, education: profile.education || [], certifications: profile.certifications || [], keywordsUsed: draft.keywordsUsed || [], checks: notes };
+  return { contact: profile.contact, summary, roles: outRoles, skills, education: profile.education || [], certifications: profile.certifications || [], sections: profile.sections || [], keywordsUsed: draft.keywordsUsed || [], checks: notes };
 }
 
 const trim = (s) => (String(s).length > 70 ? String(s).slice(0, 67) + '…' : String(s));
@@ -526,6 +528,7 @@ const REBUILD_RULES = (fonts) => `Your rebuild is a template: the person's conte
 Blanks you can use (nothing else): {{name}} {{headline}} {{location}} {{phone}} {{email}} {{linkedin}} {{website}} {{summary}} {{skillsText}}
 Lists: {{#roles}} … {{/roles}} with {{title}} {{company}} {{location}} {{dates}} {{start}} {{end}} and inside it {{#bullets}}{{text}}{{/bullets}}
 {{#skills}}{{name}}{{/skills}}   {{#education}}{{degree}} {{field}} {{school}} {{year}}{{/education}}   {{#certifications}}{{name}} {{year}}{{/certifications}}
+Other sections the person has (Projects, AI work, Volunteer, grouped skills…), styled like their other sections, placed where the original puts them (usually after experience): {{#sections}}<h2>{{title}}</h2>{{#items}}{{name}} {{detail}} {{year}}{{/items}}{{/sections}}
 Show only if present: wrap with {{#phone}}…{{/phone}} (works for any blank). Separators between list items: {{^_last}}, {{/_last}}. Wrap every section in {{#summary}}, {{#skills}} etc. so empty sections disappear. The heading sits once, outside the repeat: {{#skills}}<h2>SKILLS</h2>{{#skills}}<li>{{name}}</li>{{/skills}}{{/skills}}. Use only the blank names listed here, spelled exactly.
 Section headings are fixed text, written exactly as in the original (same words, same capitals).
 

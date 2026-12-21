@@ -273,7 +273,11 @@ export function resumeHtml(resume, design, { fontBase } = {}) {
   const skillsBlock = (side) => { const b = skills(side); return b; };
   const block = (k, side) => ({ summary, experience: roles, skills: skillsBlock(side), education: edu(side), certifications: certs(side) })[k];
   const sec = (k, side) => { const b = block(k, side); return b && !d.hidden.includes(k) ? `<section class="sec sec-${k}"><h2><span>${SECTIONS[k]}</span></h2><div class="sec-body">${b}</div></section>` : ''; };
-  const mainHtml = d.order.filter((k) => !inSide(k)).map((k) => sec(k, false)).join('');
+  // The person's own sections (AI work, Passion projects, grouped skills…), each under its own heading, after the main ones.
+  const extra = (resume.sections || []).filter((x) => x.items?.length && !(d.hiddenSections || []).includes(x.title)).map((x) => `<section class="sec sec-extra"><h2><span>${esc(x.title)}</span></h2><div class="sec-body">${x.kind === 'tags'
+    ? `<p class="skills">${x.items.map((i) => `<span class="sk">${esc(i.name)}</span>`).join(' ')}</p>`
+    : x.items.map((i) => yearRow(esc(i.name), i.detail ? esc(i.detail) : '', i.year, false)).join('')}</div></section>`).join('');
+  const mainHtml = d.order.filter((k) => !inSide(k)).map((k) => sec(k, false)).join('') + extra;
   const sideHtml = d.order.filter(inSide).map((k) => sec(k, true)).join('');
 
   const caps = (size, track) => `text-transform:uppercase;letter-spacing:${track}em;font-size:${size}pt;font-weight:700`;
@@ -486,6 +490,7 @@ export function templateData(resume) {
     skillsText: (resume.skills || []).join(' · '),
     education: mark((resume.education || []).map((e) => ({ degree: e.degree || '', field: e.field || '', school: e.school || '', year: e.year || '' }))),
     certifications: mark((resume.certifications || []).map((x) => ({ name: x.name || '', year: x.year || '' }))),
+    sections: mark((resume.sections || []).filter((x) => x.items?.length).map((x) => ({ title: x.title || '', items: mark(x.items.map((i) => ({ name: i.name || '', detail: i.detail || '', year: i.year || '' }))) }))),
   };
 }
 

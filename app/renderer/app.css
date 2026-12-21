@@ -1025,3 +1025,9 @@ html.light-app :is(.input, input[type=text], input[type=email], input[type=passw
 @keyframes peekCheck { 0%, 30% { background: transparent; } 33%, 100% { background: var(--plum-night); } }
 @media (prefers-reduced-motion: reduce) { .peek *, .peek-font i { animation: none !important; } .peek-font i:nth-child(1) { opacity: 1; } }
 @media (max-width: 640px) { .editor-peek { grid-template-columns: 1fr; } }
+
+/* Bullet vault: the person's own sections (AI work, Passion projects, grouped skills), each its own box. */
+.vault-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.vault-tag { display: inline-flex; align-items: center; gap: 6px; }
+.vault-x { background: none; border: 0; padding: 0 2px; font: inherit; line-height: 1; cursor: pointer; color: inherit; opacity: .7; }
+.vault-x:hover { opacity: 1; }

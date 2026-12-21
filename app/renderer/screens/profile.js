@@ -52,6 +52,11 @@ ${s.lastBatch ? `<p class="small muted">Last run ${esc(ago(s.lastBatch.at))}: ${
 ${p.roles.length ? p.roles.map((r) => { const mains = r.bullets.filter((b) => !b.variantOf); const alts = (id) => r.bullets.filter((b) => b.variantOf === id); return `<section class="card vault-job"><div class="row between"><div><h3>${esc(r.title)} <span class="muted" style="font-weight:500">· ${esc(r.company)}</span></h3><div class="small muted">${esc(fmt(r.start))}${r.end ? ` – ${esc(fmt(r.end))}` : ''}${r.location ? ` · ${esc(r.location)}` : ''} · ${r.bullets.length} bullet${r.bullets.length === 1 ? '' : 's'}</div></div></div>
 <div class="stack-s">${mains.map((b) => `${line(b, false)}${alts(b.id).length ? `<div class="vault-alts"><span class="tiny muted">Other wordings (${alts(b.id).length})</span>${alts(b.id).map((x) => line(x, true)).join('')}</div>` : ''}`).join('') || '<p class="small muted">No bullets yet.</p>'}</div>
 <div class="row"><input type="text" placeholder="Add a result for this job (real numbers only)" data-addto="${esc(r.company)}" style="flex:1 1 320px"><button class="btn small secondary" data-act="addb" data-company="${esc(r.company)}">Add</button></div></section>`; }).join('') : '<div class="note muted">No jobs yet. Add your resume in Documents and we’ll fill this in.</div>'}
+${(p.sections || []).map((x) => `<section class="card vault-job vault-sec" data-sec="${x.id}"><div><h3>${esc(x.title)}</h3><p class="tiny muted">From your resumes, kept as its own section. It shows on your resumes under this heading.</p></div>
+<div class="${x.kind === 'tags' ? 'vault-tags' : 'stack-s'}">${x.items.map((i) => x.kind === 'tags'
+  ? `<span class="pill vault-tag">${esc(i.name)}<button type="button" class="vault-x" data-act="delsi" data-sec="${x.id}" data-id="${i.id}" aria-label="Remove ${esc(i.name)}">×</button></span>`
+  : `<div class="vault-line"><div><b>${esc(i.name)}</b>${i.year ? ` <span class="tiny muted">${esc(i.year)}</span>` : ''}</div>${i.detail ? `<div class="small">${esc(i.detail)}</div>` : ''}<div class="row vault-meta"><span class="tiny muted"></span><button class="btn small" data-act="delsi" data-sec="${x.id}" data-id="${i.id}">Delete</button></div></div>`).join('')}</div>
+<div class="row"><input type="text" placeholder="${x.kind === 'tags' ? 'Add one' : 'Add an item'}" data-addsec="${x.id}" style="flex:1 1 320px"><button class="btn small secondary" data-act="addsi" data-sec="${x.id}">Add</button></div></section>`).join('')}
 <div id="learned"></div></div>`;
     const edit = (bid) => {
       const row = el.querySelector(`[data-b="${bid}"]`); const t = row.querySelector('.vault-text');
@@ -63,6 +68,8 @@ ${p.roles.length ? p.roles.map((r) => { const mains = r.bullets.filter((b) => !b
     el.querySelectorAll('.vault-text').forEach((t) => { t.onclick = () => edit(t.closest('[data-b]').dataset.b); t.onkeydown = (e) => { if (e.key === 'Enter') edit(t.closest('[data-b]').dataset.b); }; });
     on(el, {
       editb: (b) => edit(b.dataset.id),
+      delsi: async (b) => { await call('profile.removeSectionItem', { sectionId: b.dataset.sec, itemId: b.dataset.id }); repaint(); },
+      addsi: async (b) => { const inp = el.querySelector(`[data-addsec="${CSS.escape(b.dataset.sec)}"]`); const v = inp.value.trim(); if (!v) return toast('Write it first.', true); await call('profile.addSectionItem', { sectionId: b.dataset.sec, name: v }); repaint(); },
       delb: (b) => modal('<h2>Delete this bullet?</h2><p class="muted">It won’t be used on future resumes. Resumes you already made don’t change.</p><div class="row"><button class="btn primary" data-yes>Delete</button><button class="btn" data-close>Keep it</button></div>', { onMount: (m, close) => { m.querySelector('[data-yes]').onclick = async () => { await call('profile.removeBullet', { bulletId: b.dataset.id }); close(); repaint(); }; } }),
       addb: async (b) => { const inp = el.querySelector(`[data-addto="${CSS.escape(b.dataset.company)}"]`); const v = inp.value.trim(); if (!v) return toast('Write the result first.', true); await call('profile.addBullet', { company: b.dataset.company, text: v }); toast('Added.'); repaint(); },
     });

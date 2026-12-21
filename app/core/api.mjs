@@ -324,6 +324,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       store().update('profile', (p) => { p.contact = { ...p.contact, linkedin: url }; });
       return url;
     },
+    'profile.removeSectionItem': ({ sectionId, itemId }) => store().update('profile', (p) => { const x = (p.sections || []).find((y) => y.id === sectionId); if (x) x.items = x.items.filter((i) => i.id !== itemId); p.sections = (p.sections || []).filter((y) => y.items.length); }),
+    'profile.addSectionItem': ({ sectionId, name }) => store().update('profile', (p) => { const x = (p.sections || []).find((y) => y.id === sectionId); if (!x) throw new UserError('That section was removed.'); const n = String(name || '').trim().slice(0, 200); if (n) x.items.push({ id: id('si_'), name: n, detail: '', year: '', sources: ['you'] }); }),
     'profile.setContact': (c) => store().update('profile', (p) => { p.contact = { ...p.contact, ...c }; }),
     // A summary written from their history (only facts that are there), in their voice. They can edit it.
     'profile.writeSummary': async ({ replace = true } = {}) => {

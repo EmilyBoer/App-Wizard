@@ -35,6 +35,8 @@ export function mergeProfile(saved, draft) {
 
   out.education = uniqBy([...(saved.education || []), ...(draft.education || [])], (e) => key(e.school) + key(e.degree)).map((e) => ({ id: e.id || id('e_'), ...e }));
   out.certifications = uniqBy([...(saved.certifications || []), ...(draft.certifications || [])], (c) => key(c.name)).map((c) => ({ id: c.id || id('c_'), ...c }));
+  // Their other sections (AI work, Passion projects, grouped skills…), each kept under its own heading (Emily, December 20).
+  out.sections = mergeSections(saved.sections || [], draft.sections || []);
   const removedSkills = new Set((saved.removedSkills || []).map(key));
   out.skills = uniqBy([...(saved.skills || []), ...(draft.skills || [])], (s) => key(s.name)).filter((s) => !removedSkills.has(key(s.name)));
   out.removedSkills = saved.removedSkills || [];
@@ -161,4 +163,20 @@ export function reopenConflict(profile, conflictId) {
   const c = profile.conflicts.find((x) => x.id === conflictId);
   if (c) c.chosen = null;
   return profile;
+}
+
+function mergeSections(saved, draft) {
+  const k = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const out = saved.map((x) => ({ ...x, items: [...(x.items || [])] }));
+  for (const d of draft || []) {
+    if (!d || !d.title || !Array.isArray(d.items)) continue;
+    let sec = out.find((x) => k(x.title) === k(d.title));
+    if (!sec) { sec = { id: id('s_'), title: String(d.title).slice(0, 60), kind: d.kind === 'tags' ? 'tags' : 'items', items: [] }; out.push(sec); }
+    for (const it of d.items) {
+      const name = String(it?.name || '').slice(0, 200).trim(); if (!name) continue;
+      if (sec.items.some((x) => k(x.name) === k(name))) continue;
+      sec.items.push({ id: id('si_'), name, detail: String(it.detail || '').slice(0, 400), year: String(it.year || '').slice(0, 20), link: String(it.link || '').slice(0, 300), sources: it.sources || [] });
+    }
+  }
+  return out.filter((x) => x.items.length);
 }
