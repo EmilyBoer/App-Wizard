@@ -16,7 +16,7 @@ const KIND = {
 };
 
 // These pages edit one part of your setup in depth. They're reached from Profile.
-const EDITOR_TITLE = { 2: 'Your files', 3: 'Your experience', 4: 'Your writing style', 5: 'Resume design', 6: 'What you want', 7: 'Companies and job sites', 8: 'Application answers', 9: 'Rate jobs' };
+const EDITOR_TITLE = { 2: 'Your files', 3: 'Your experience', 4: 'Your writing voice', 5: 'Resume design', 6: 'What you want', 7: 'Companies and job sites', 8: 'Application answers', 9: 'Rate jobs' };
 
 export async function render(root, params, app) {
   const step = Math.min(9, Math.max(2, Number(params[0]) || 3));
