@@ -536,7 +536,12 @@ ${extraCss}
 }
 
 export function ownResumeHtml(resume, d, { fontBase } = {}) {
-  const inner = cleanMarkup(fillTemplate(d.own.template, templateData(resume)));
+  let inner = cleanMarkup(fillTemplate(d.own.template, templateData(resume)));
+  // Designs rebuilt before December 20 have no place for the person's own sections: add them at the end in the design's own fonts.
+  const secs = (resume.sections || []).filter((x) => x.items?.length);
+  if (secs.length && !/\{\{#sections\}\}/.test(d.own.template)) {
+    inner += secs.map((x) => `<section class="own-extra"><h2>${esc(x.title)}</h2>${x.kind === 'tags' ? `<p>${x.items.map((i) => esc(i.name)).join(' · ')}</p>` : `<ul>${x.items.map((i) => `<li><b>${esc(i.name)}</b>${i.detail ? `: ${esc(i.detail)}` : ''}${i.year ? ` (${esc(i.year)})` : ''}</li>`).join('')}</ul>`}</section>`).join('');
+  }
   return ownShell(`${resume.contact?.name || ''} Resume`, d, inner, { fontBase });
 }
 
