@@ -524,7 +524,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const d = store().get('design');
       if (!d.own?.template) return { html: '' };
       const p = store().get('profile');
-      const resume = sample && d.own.sample ? d.own.sample : { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = sample && d.own.sample ? d.own.sample : previewResume(p);
       return { html: ownResumeHtml(resume, normalizeDesign({ ...d, mode: 'own' })) };
     },
     'own.thumb': ({ id: mid }) => { const m = store().get('materials').list.find((x) => x.id === mid); return m && m.raw && (m.mime === 'application/pdf' || /^image\//.test(m.mime)) ? { mime: m.mime, base64: m.raw } : null; },
@@ -538,7 +538,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'design.approveCanva': ({ approved }) => store().update('design', (d) => { if (d.canva) d.canva.approved = approved; if (!approved) d.canva = null; }),
     'design.preview': ({ override } = {}) => {
       const p = store().get('profile');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((s) => s.name), education: p.education, certifications: p.certifications };
+      const resume = previewResume(p);
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       const design = override ? { ...store().get('design'), ...override } : store().get('design');
       // The cover letter is the resume's pair: same name, fonts and colors, previewed underneath.
@@ -548,7 +548,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     // Pick your look: every design filled with your own history, each with its matching cover letter (they're a pair).
     'design.looks': () => {
       const p = store().get('profile'), base = store().get('design');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = previewResume(p);
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       const { letter, job } = SAMPLE_LETTER;
       const looks = Object.entries(PRESETS).map(([k, v]) => {
@@ -562,7 +562,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const keep = store().get('design');
       if (!keep.own?.template) return {};
       const p = store().get('profile');
-      const resume = { contact: p.contact, summary: p.summary, roles: p.roles, skills: p.skills.map((x) => x.name), education: p.education, certifications: p.certifications };
+      const resume = previewResume(p);
       if (!resume.roles.length) Object.assign(resume, SAMPLE_RESUME(p.contact));
       return { own: resumeHtml(resume, { ...keep, mode: 'own' }) };
     },
@@ -677,7 +677,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return {
         hasKey: claudeReady(),
         materials: mats.map(({ text, raw, original, ...m }) => m),
-        keep: s.get('design').keep ?? null, ownBuilt: Boolean(s.get('design').own?.template), ownFonts: (s.get('design').own?.fonts || []).length, ownFontsToCheck: (s.get('design').own?.fonts || []).filter((f) => !['free', 'uploaded'].includes(f.status)).length,
+        keep: s.get('design').keep ?? null, ownDesignCount: hasResume ? (() => { try { return methods['own.designs']().length; } catch { return 0; } })() : 0, ownBuilt: Boolean(s.get('design').own?.template), ownFonts: (s.get('design').own?.fonts || []).length, ownFontsToCheck: (s.get('design').own?.fonts || []).filter((f) => !['free', 'uploaded'].includes(f.status)).length,
         hasResume, profileBuilt: p.roles.length > 0,
         profileStale: hasResume && mats.some((m) => ['resume', 'linkedin', 'review', 'portfolio'].includes(m.kind) && !m.inProfile),
         profile: { contact: p.contact, summary: p.summary || '', roles: p.roles.map((r) => ({ title: r.title, company: r.company, start: r.start, end: r.end, results: r.bullets.length })), skills: p.skills.map((x) => x.name), years: yearsOfExperience(p), checks: pendingCount(p) },
@@ -1345,3 +1345,15 @@ function newness(m) {
   return [work, file, String(m.added || '')];
 }
 function newer(a, b) { for (let i = 0; i < 3; i++) { if (a[i] > b[i]) return true; if (a[i] < b[i]) return false; } return false; }
+
+// What a design preview shows (Emily, December 20: the editor preview was "so long and so unnecessary").
+// The vault holds every result from every resume; a real resume shows a handful per job, so previews do too.
+// The rebuild check (own.sample) still compares against every line of the original.
+function previewResume(p) {
+  return {
+    contact: p.contact, summary: p.summary,
+    roles: p.roles.slice(0, 4).map((r) => ({ ...r, bullets: r.bullets.slice(0, 4) })),
+    skills: p.skills.slice(0, 14).map((x) => x.name), education: p.education, certifications: p.certifications,
+    sections: (p.sections || []).slice(0, 4).map((x) => ({ ...x, items: (x.items || []).slice(0, 6) })),
+  };
+}

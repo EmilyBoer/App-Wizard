@@ -978,3 +978,50 @@ html.light-app :is(.input, input[type=text], input[type=email], input[type=passw
 /* Bullet vault: every result has a pale purple outline all the time, so each one is easy to see (Emily, December 20); hover darkens it. */
 .vault-line { box-shadow: inset 0 0 0 1px var(--mist); border-radius: 10px; }
 .vault-line:hover, .vault-line:focus-within { box-shadow: inset 0 0 0 1.5px var(--plum); }
+
+/* Documents (Emily, December 20): one row per file, like Profile: the file and what we read | what it is | Remove, each in its own column. */
+.doc-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px 96px; gap: 12px 24px; align-items: center; padding: 18px 24px; border-top: 1px solid var(--line); }
+.doc-list > .doc-row:first-child { border-top: 0; }
+.doc-head { padding-top: 12px; padding-bottom: 12px; font-size: 13px; font-weight: 600; opacity: .7; }
+.doc-file { display: grid; gap: 4px; min-width: 0; }
+.doc-file b { overflow-wrap: anywhere; }
+.doc-kind select { width: 100%; min-height: 40px; padding: 6px 10px; font-size: 15px; }
+.doc-act { text-align: right; }
+@media (max-width: 720px) {
+  .doc-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .doc-head { display: none; }
+  .doc-file { grid-column: 1 / -1; }
+}
+
+/* Setup, your resume (December 20). One checkmark only on picked designs. */
+.look-grid-4 .look[aria-pressed="true"] b::after { content: none; }
+
+/* A peek at the editor: a small animated mock of the controls, so people know they can change everything later. */
+.editor-peek { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: center; padding: 18px 20px; border: 1.5px solid var(--pink); border-radius: 14px; color: var(--ink); margin-bottom: 8px; }
+.editor-peek p { margin: 6px 0 0; }
+.peek { background: var(--eggshell); color: var(--plum-night); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; }
+.peek-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
+.peek-row > span:first-child { font-weight: 600; opacity: .7; }
+.peek-font { position: relative; height: 26px; border: 1px solid var(--mist); border-radius: 8px; background: #fff; overflow: hidden; }
+.peek-font i { position: absolute; left: 10px; top: 3px; font-style: normal; opacity: 0; animation: peekFont 6s infinite; }
+.peek-font i:nth-child(1) { font-family: Inter, system-ui, sans-serif; }
+.peek-font i:nth-child(2) { font-family: Lora, Georgia, serif; animation-delay: 2s; }
+.peek-font i:nth-child(3) { font-family: "Work Sans", system-ui, sans-serif; animation-delay: 4s; }
+@keyframes peekFont { 0%, 30% { opacity: 1; } 33%, 100% { opacity: 0; } }
+.peek-dots { display: flex; gap: 8px; }
+.peek-dots i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); animation: peekDot 8s infinite; }
+.peek-dots i:nth-child(1) { background: var(--plum-night); }
+.peek-dots i:nth-child(2) { background: #2F6F73; animation-delay: 2s; }
+.peek-dots i:nth-child(3) { background: #B4475E; animation-delay: 4s; }
+.peek-dots i:nth-child(4) { background: #C9A227; animation-delay: 6s; }
+@keyframes peekDot { 0%, 22% { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--plum-night); } 25%, 100% { box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); } }
+.peek-slider { position: relative; height: 6px; border-radius: 3px; background: var(--mist); }
+.peek-slider i { position: absolute; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: var(--pink); box-shadow: inset 0 0 0 1.5px var(--plum-night); animation: peekSlide 5s ease-in-out infinite alternate; }
+@keyframes peekSlide { from { left: 10%; } to { left: 80%; } }
+.peek-checks { display: flex; gap: 6px; }
+.peek-checks i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--plum-night); background: var(--plum-night); animation: peekCheck 6s infinite; }
+.peek-checks i:nth-child(2) { animation-delay: 2s; }
+.peek-checks i:nth-child(3) { animation-delay: 4s; }
+@keyframes peekCheck { 0%, 30% { background: transparent; } 33%, 100% { background: var(--plum-night); } }
+@media (prefers-reduced-motion: reduce) { .peek *, .peek-font i { animation: none !important; } .peek-font i:nth-child(1) { opacity: 1; } }
+@media (max-width: 640px) { .editor-peek { grid-template-columns: 1fr; } }

@@ -273,7 +273,89 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
       ownBuilding = call('own.build').then(() => call('own.use', { on: true })).catch(() => {});
     } },
 
-  { id: 'sample', ask: 'Let’s see it work.', help: 'Pick one of the jobs you added and we’ll tailor your resume to it, in the design from your newest resume. Every line comes from your bullet vault.', skip: 'Skip for now',
+  // ----- Your resume (Emily, December 20): pick your design (only if there are several) → your resume, with a peek at the editor → try one of ours → your resume for a real job.
+  { id: 'pickown', when: (st) => (st.ownDesignCount || 0) > 1, ask: 'Pick your design.', help: 'We found a few different designs in your resumes. We picked the one from your newest resume; choose an older one if you like it better.',
+    body: () => '<div id="pickown" class="stack">' + working('Getting your designs…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#pickown');
+      const designs = await call('own.designs').catch(() => []);
+      const cur = await call('own.get').catch(() => ({}));
+      let pick = designs.some((x) => x.id === cur.own?.from?.id) ? cur.own.from.id : designs[0]?.id;
+      box.innerHTML = `<div class="look-grid look-grid-4">${designs.map((x, i) => `<button type="button" class="look look-thumb" data-pick="${x.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini own-thumb" data-thumb="${x.id}"></span></span><b>${i === 0 ? 'Your newest' : 'An older one'}</b><span class="tiny muted">${esc(x.name)}${x.count > 1 ? ` · in ${x.count} resumes` : ''}</span></button>`).join('')}</div>`;
+      designs.forEach(async (x) => {
+        const t = await call('own.thumb', { id: x.id }).catch(() => null); const slot = box.querySelector(`[data-thumb="${x.id}"]`);
+        if (!t || !slot) { if (slot) slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">Word file</span>'; return; }
+        try { slot.append(t.mime === 'application/pdf' ? await pdfFirstPage(t.base64, slot.clientWidth * 2) : Object.assign(new Image(), { src: `data:${t.mime};base64,${t.base64}`, alt: '' })); } catch { slot.innerHTML = '<span class="tiny" style="display:block;padding:12px;color:var(--plum)">No preview</span>'; }
+      });
+      const mark = () => box.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { pick = b.dataset.pick; mark(); }));
+      mark(); el.__pick = () => pick;
+    },
+    async next(el) {
+      const id = el.__pick?.(); if (!id) return;
+      await call('own.choose', { keep: true });
+      const cur = await call('own.get');
+      if (cur.own?.template && cur.own.from?.id === id) return;
+      await call('own.start', { id });
+      ownBuilding = call('own.build').then(() => call('own.use', { on: true })).catch(() => {});
+    } },
+
+  { id: 'yourlook', ask: 'Here’s your resume.', help: 'Your words from the bullet vault, in your design. Each job gets its own version, with the results that fit it best.',
+    body: () => '<div id="yourlook" class="stack">' + working('Rebuilding your design…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#yourlook');
+      let look = null;
+      if (ownBuilding) { await ownBuilding; ownBuilding = null; }
+      look = await call('own.autoPick').catch(() => null);
+      const own = look?.kind === 'own';
+      const r = own ? await call('own.preview', { sample: false }).catch(() => ({ html: '' })) : await call('design.preview').catch(() => ({ html: '' }));
+      box.innerHTML = `<aside class="editor-peek" aria-label="A peek at the resume editor">
+  <div class="peek-copy"><b>Make it yours, any time</b>
+  <p class="small">Inside the app there’s a full editor in Profile, Resume design. Change fonts, colors, spacing and which sections show, and watch your resume update as you go.</p>
+  ${look?.fallback ? `<p class="small">We couldn’t rebuild your resume’s design, so this is our ${esc(look.label)} design for now.</p>` : ''}</div>
+  <div class="peek" aria-hidden="true">
+    <div class="peek-row"><span>Font</span><span class="peek-font"><i>Inter</i><i>Lora</i><i>Work Sans</i></span></div>
+    <div class="peek-row"><span>Accent</span><span class="peek-dots"><i></i><i></i><i></i><i></i></span></div>
+    <div class="peek-row"><span>Spacing</span><span class="peek-slider"><i></i></span></div>
+    <div class="peek-row"><span>Sections</span><span class="peek-checks"><i></i><i></i><i></i></span></div>
+  </div>
+</aside>
+<div class="sample-sheet" id="ylsheet"><iframe title="Your resume"></iframe></div>`;
+      const f = box.querySelector('iframe'), sheet = box.querySelector('#ylsheet');
+      const size = () => { let h = 1056; try { h = Math.max(f.contentDocument.documentElement.scrollHeight, 1056); } catch { /* one page */ } const k = Math.min(1, sheet.clientWidth / 816); f.style.height = h + 'px'; f.style.transform = `scale(${k})`; sheet.style.height = Math.ceil(h * k) + 'px'; };
+      f.onload = size; window.addEventListener('resize', size, { passive: true });
+      f.srcdoc = r.html || '<p style="font:16px sans-serif;padding:40px">Your resume will show here once your bullet vault is built.</p>';
+    } },
+
+  { id: 'tryours', ask: 'Want to try one of our designs?', help: 'Tap one to see your resume in it. Or keep yours; you can switch any time in the app.', skip: 'Keep my design',
+    body: () => '<div id="tryours" class="stack">' + working('Putting your resume in our designs…') + '</div>',
+    async mount(el) {
+      const box = el.querySelector('#tryours');
+      const { looks } = await call('design.looks');
+      let pick = null;
+      box.innerHTML = `<div class="look-grid look-grid-4">${looks.map((l) => `<button type="button" class="look look-thumb" data-pick="${l.id}" aria-pressed="false"><span class="sheet-wrap"><span class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-doc="${l.id}"></iframe></span></span><b>${esc(l.label)}</b><span class="tiny muted">${esc(l.note)}</span></button>`).join('')}</div>
+<div id="trybig" hidden><div class="sample-sheet"><iframe title="Your resume in this design"></iframe></div></div>`;
+      const byId = Object.fromEntries(looks.map((l) => [l.id, l]));
+      box.querySelectorAll('[data-doc]').forEach((fr) => { fr.srcdoc = byId[fr.dataset.doc].resume; });
+      const fit = () => box.querySelectorAll('.dz-mini').forEach((m) => m.style.setProperty('--mini-scale', String(m.clientWidth / 816)));
+      fit(); window.addEventListener('resize', fit, { passive: true });
+      const big = box.querySelector('#trybig'), bf = big.querySelector('iframe'), sheet = big.querySelector('.sample-sheet');
+      const size = () => { let h = 1056; try { h = Math.max(bf.contentDocument.documentElement.scrollHeight, 1056); } catch { /* one page */ } const k = Math.min(1, sheet.clientWidth / 816); bf.style.height = h + 'px'; bf.style.transform = `scale(${k})`; sheet.style.height = Math.ceil(h * k) + 'px'; };
+      bf.onload = size; window.addEventListener('resize', size, { passive: true });
+      box.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => {
+        pick = pick === b.dataset.pick ? null : b.dataset.pick;
+        box.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pick === pick)));
+        big.hidden = !pick; if (pick) { bf.srcdoc = byId[pick].resume; }
+      }));
+      el.__pick = () => pick;
+    },
+    async next(el) {
+      const id = el.__pick?.();
+      if (!id) return; // no pick: keep their design
+      await call('own.choose', { keep: false }); await call('design.applyPreset', { id });
+    } },
+
+  { id: 'sample', ask: 'Let’s see it work.', help: 'Pick one of the jobs you added and we’ll make your resume for it. Every line comes from your bullet vault.', skip: 'Skip for now',
     body: (st) => '<div id="samplebox" class="stack">' + working('Getting your jobs…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#samplebox');
@@ -302,7 +384,7 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
             : look.fallback ? `We couldn’t rebuild your resume’s design, so this is our ${esc(look.label)} design. Try your own or any of ours in Resume design.`
             : `This is our ${esc(look.label)} design. Switch any time in Resume design.`;
           out.innerHTML = `<div class="sample-sheet"><iframe title="Your resume, tailored to ${esc(r.title || 'this job')}"></iframe></div>
-<p class="small sample-cap">Tailored to <b>${esc(r.title || 'this job')}</b>${r.company ? ` at ${esc(r.company)}` : ''}. You’ll get one like this, plus a cover letter, for every job you apply to.</p><p class="small sample-cap">${lookLine}</p>`;
+<p class="small sample-cap">This is your resume for <b>${esc(r.title || 'this job')}</b>${r.company ? ` at ${esc(r.company)}` : ''}. You’ll get one like this, plus a cover letter, for every job you apply to.</p>`;
           const f = out.querySelector('iframe'), sheet = out.querySelector('.sample-sheet');
           // Show the whole resume at full length, scaled to fit the screen; the page scrolls, not the frame.
           const size = () => { let h = 1056; try { h = Math.max(f.contentDocument.documentElement.scrollHeight, 1056); } catch { /* keep a page */ } const k = Math.min(1, sheet.clientWidth / 816); f.style.height = h + 'px'; f.style.transform = `scale(${k})`; sheet.style.height = Math.ceil(h * k) + 'px'; };
@@ -333,7 +415,7 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
 ];
 
 // Setup sections, shown above each question (the bar shows overall progress).
-const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your resume', ['keep', 'sample', 'fonts', 'design']]];
+const SECTIONS = [['Your background', ['welcome', 'resume', 'linkedin', 'found']], ['Jobs you want', ['interviewed', 'fit', 'reach']], ['Your answers', ['pay', 'where', 'relocate', 'start', 'never']], ['Your matches', ['rate']], ['Your writing voice', ['writing', 'letters', 'connect']], ['Your resume', ['keep', 'pickown', 'yourlook', 'tryours', 'sample', 'fonts', 'design']]];
 const sectionOf = (qid) => { const i = SECTIONS.findIndex(([, ids]) => ids.includes(qid)); return i < 0 ? '' : SECTIONS[i][0]; };
 
 export async function render(root, params, app) {
