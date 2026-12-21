@@ -104,7 +104,7 @@ html.light-app {
   --action: var(--plum-night);
   --on-act: var(--eggshell);
   --good-fill: var(--eggshell);
-  --ground: var(--eggshell);       /* cream page (Emily, December 19: white looked stark); boxes stay white */
+  --ground: #F1EBF2;               /* light purple page, a soft tint of mist (Emily, December 20, trying it after cream); boxes stay white */
   --paper: var(--paper-white);
   --panel: var(--paper-white);
   --panel-2: var(--eggshell);
@@ -939,3 +939,16 @@ a.mini.mini-go:hover { box-shadow: inset 0 0 0 1.5px var(--plum-night); }
 /* Your journey board: all five lanes fit the page on desktop; they scroll sideways only on small screens. */
 .kanban { grid-auto-columns: minmax(170px, 1fr); }
 @media (max-width: 960px) { .kanban { grid-auto-columns: minmax(220px, 1fr); } }
+
+/* Your journey board, softer (Emily, December 20: "doesn't look too great"): lanes are quiet columns with no outline,
+   cards are one consistent white card with a thin edge; no boxes inside heavy boxes. */
+html.light-app .kanban .lane { background: rgba(255,255,255,.5); box-shadow: none; padding: 12px; gap: 10px; min-height: 140px; }
+.kanban .lane h3 { font-size: 14px; font-weight: 600; align-items: center; padding: 2px 4px 4px; }
+.lane-count { min-width: 24px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--mist); color: var(--plum-night); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.lane-empty { font-size: 13px; color: var(--ink); opacity: .55; padding: 4px; }
+.kanban .mini { border: 0; text-align: left; font: inherit; cursor: pointer; }
+html.light-app .kanban .mini { background: var(--paper-white); box-shadow: 0 0 0 1px rgba(55,40,57,.14), 0 1px 3px rgba(55,40,57,.06); padding: 12px 14px; }
+html.light-app .kanban .mini:hover, html.light-app .kanban a.mini.mini-go:hover { box-shadow: 0 0 0 1.5px var(--plum-night), 0 2px 6px rgba(55,40,57,.08); }
+.kanban .mini span { font-size: 14px; line-height: 20px; }
+.kanban .mini { gap: 0; }
+.kanban .mini-cta { margin-top: 8px; font-size: 13.5px; }
