@@ -1141,3 +1141,7 @@ a.mini.mini-link { display: flex; flex-direction: column; text-decoration: none;
 .row-acts { display: flex; gap: 14px; align-items: center; justify-content: flex-end; white-space: nowrap; }
 .row-acts .mini-cta { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--plum-night); color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; }
 .row-acts .mini-cta:hover { background: var(--plum); }
+/* Feedback button: plum night with a pink sparkle, so it doesn't read as a tag (Emily, December 20). */
+html.light-app .ask { background: var(--plum-night); color: #fff; border-color: var(--plum-night); }
+html.light-app .ask svg { color: var(--pink); }
+html.light-app .ask:hover { background: var(--plum); border-color: var(--plum); color: #fff; }
