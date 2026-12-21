@@ -952,3 +952,32 @@ html.light-app .kanban .mini:hover, html.light-app .kanban a.mini.mini-go:hover 
 .kanban .mini span { font-size: 14px; line-height: 20px; }
 .kanban .mini { gap: 0; }
 .kanban .mini-cta { margin-top: 8px; font-size: 13.5px; }
+
+/* Light purple everywhere inside the app (Emily, December 20: cream clashed with the purple page).
+   Fills that were eggshell (fields, notes inside boxes, quiet panels) are a soft lilac instead. */
+html.light-app { --lilac-soft: #F8F4F9; --panel: var(--lilac-soft); --panel-2: var(--lilac-soft); --good-fill: var(--lilac-soft); }
+html.light-app :is(.input, input[type=text], input[type=email], input[type=password], input[type=url], input[type=number], input[type=date], input[type=time], input[type=datetime-local], select, textarea) { background: var(--lilac-soft); border-color: var(--mist); }
+html.light-app :is(.card, .list, .job, .modal, .drawer, .lane) .note,
+html.light-app .cs-glance, html.light-app .card .cs-glance,
+html.light-app .cs-cat[aria-current], html.light-app .cs-flagbox.good, html.light-app .cs-step.first { background: var(--lilac-soft); }
+
+/* Tags and pills, one style everywhere (Emily's pick, option C, December 19–20):
+   pink outline, plum night text, no fill. On dark plum (setup, dark mode): pink outline, pink text. */
+.tag, .tag.good, .tag.new, .tag.info, .tag.muted, .tag.att, .tag.alert, .tag.spark, .pill {
+  background: transparent !important; color: var(--pink) !important; box-shadow: inset 0 0 0 1.5px var(--pink) !important; border: 0;
+}
+html.light-app :is(.tag, .tag.good, .tag.new, .tag.info, .tag.muted, .tag.att, .tag.alert, .tag.spark, .pill) { color: var(--plum-night) !important; }
+/* In setup, cream cards sit on the plum: tags inside them use plum night text (pink text on cream is too faint to read). */
+body.building :is(.card, .list, .job, .choice-card, .pick) :is(.tag, .pill) { color: var(--plum-night) !important; }
+
+/* Journey board: each lane gets a thin border (Emily, December 20), saved cards get two plain choices. */
+html.light-app .kanban .lane { box-shadow: inset 0 0 0 1px var(--mist); }
+.mini-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 8px; }
+.mini-acts .mini-cta { margin-top: 0; color: inherit; }
+.mini-no { background: none; border: 0; padding: 0; font: inherit; font-size: 13.5px; color: inherit; opacity: .7; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mini-no:hover { opacity: 1; }
+/* Fields inside the app: pale purple (Emily, December 20: "a pale purple, not the pale pink"), not cream. */
+html.light-app :is(.input, input[type=text], input[type=email], input[type=password], input[type=url], input[type=number], input[type=date], input[type=time], input[type=datetime-local], select, textarea) { background: #F6F1F7; border-color: var(--mist); }
+/* Bullet vault: every result has a pale purple outline all the time, so each one is easy to see (Emily, December 20); hover darkens it. */
+.vault-line { box-shadow: inset 0 0 0 1px var(--mist); border-radius: 10px; }
+.vault-line:hover, .vault-line:focus-within { box-shadow: inset 0 0 0 1.5px var(--plum); }
