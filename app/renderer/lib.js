@@ -52,15 +52,15 @@ export const quiet = (p) => p.catch(() => {});
  * An overlay. Always has an X in the corner; Escape and clicking outside close it too.
  * If something was typed and not saved, it asks before throwing that away.
  */
-export function modal(html, { onMount, wide } = {}) {
+export function modal(html, { onMount, wide, side, onClose } = {}) {
   const opener = document.activeElement;
   const back = document.createElement('div');
-  back.className = 'modal-back';
+  back.className = `modal-back${side ? ' side' : ''}`;
   back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="${wide ? 'width:min(1080px,100%)' : ''}"><button type="button" class="modal-x" aria-label="Close" title="Close (Esc)">×</button>${html}</div>`;
   const box = back.querySelector('.modal');
   let dirty = false;
-  box.addEventListener('input', () => { dirty = true; });
-  const close = () => { back.remove(); document.removeEventListener('keydown', key); if (opener?.isConnected) opener.focus?.(); };
+  box.addEventListener('input', (e) => { if (e.target.matches('textarea, input:not([type=checkbox]):not([type=radio])')) dirty = true; });
+  const close = () => { onClose?.(); back.remove(); document.removeEventListener('keydown', key); if (opener?.isConnected) opener.focus?.(); };
   const tryClose = () => {
     if (!dirty) return close();
     if (box.querySelector('.modal-confirm')) return;

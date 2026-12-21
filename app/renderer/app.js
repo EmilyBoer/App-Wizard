@@ -59,23 +59,96 @@ function openFeedback() {
   const screen = document.querySelector('#screen');
   const here = (location.hash.split('/')[1] || 'journey').split('?')[0];
   const pageName = (NAV.find(([, h]) => h.slice(2) === here) || [])[0] || ({ build: 'Setup', job: 'A job', doc: 'A document', interview: 'An interview', admin: 'Owner page' })[here] || here;
-  const heads = [...new Set([...screen.querySelectorAll('h1, h2, h3')].map((h) => h.textContent.trim()).filter((t) => t && t.length < 80))].slice(0, 30);
-  modal(`<h2>Tell us what’s up</h2><p class="muted small">You’re on <b>${esc(pageName)}</b>. Pick the part of the page, then tell us what happened. Talking is fine.</p>
+  const parts = pageParts(screen);
+  const opt = (v, l) => `<option value="${v}">${esc(l)}</option>`;
+  modal(`<h2>Tell us what’s up</h2><p class="muted small">You’re on <b>${esc(pageName)}</b>. Pick the spot and we’ll show you where it is, or keep it general. Talking is fine.</p>
 <div class="row" role="group" aria-label="What kind">${[['problem', 'Something’s wrong'], ['idea', 'An idea'], ['love', 'Something I love']].map(([k, l], i) => chip(l, i === 0, `data-kind="${k}"`)).join('')}</div>
-<label class="field">Which part of the page?<select id="fb-sec">${heads.map((h) => `<option>${esc(h)}</option>`).join('')}<option>Somewhere else on this page</option></select></label>
+<label class="field">Where?<select id="fb-sec">${opt('general', `In general, not one spot`)}${parts.map((p, i) => opt(i, p.label)).join('')}</select></label>
+<label class="field" id="fb-subwrap" hidden>Which bit?<select id="fb-sub"></select></label>
 <label class="field">What happened?<textarea id="fb-text" style="min-height:120px" placeholder="What you did, what you expected, and what happened instead."></textarea></label>
 <div class="row" id="fb-speak"></div>
-<div class="row"><button class="btn primary" id="fb-send">Send it</button><button class="btn" data-close>Cancel</button></div>`, { onMount: (m, close) => {
+<div class="row"><button class="btn primary" id="fb-send">Send it</button><button class="btn" data-close>Cancel</button></div>`, { side: true, onClose: () => spot(null), onMount: (m, close) => {
     const sp = m.querySelector('#fb-speak');
     if (canSpeak()) sp.append(micButton(m.querySelector('#fb-text'))); else sp.innerHTML = `<span class="tiny muted">Rather talk? ${esc(dictateHint().replace(/^p/, 'P'))}.</span>`;
     m.querySelectorAll('[data-kind]').forEach((c) => (c.onclick = () => m.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === c)))));
+    const sec = m.querySelector('#fb-sec'), sub = m.querySelector('#fb-sub'), subWrap = m.querySelector('#fb-subwrap');
+    sec.onchange = () => {
+      const p = parts[sec.value];
+      subWrap.hidden = !p || !p.kids.length;
+      sub.innerHTML = p ? opt('all', `All of “${p.label}”`) + p.kids.map((k, i) => opt(i, k.label)).join('') : '';
+      spot(p ? p.el : null);
+    };
+    sub.onchange = () => { const p = parts[sec.value]; spot(sub.value === 'all' ? p.el : p.kids[sub.value].el); };
     m.querySelector('#fb-send').onclick = async () => {
+      const p = parts[sec.value];
+      const section = !p ? 'In general' : sub.value && sub.value !== 'all' ? `${p.label} › ${p.kids[sub.value].label}` : p.label;
       try {
-        await call('feedback.send', { page: pageName, section: m.querySelector('#fb-sec').value, kind: m.querySelector('[data-kind][aria-pressed="true"]')?.dataset.kind, text: m.querySelector('#fb-text').value });
+        await call('feedback.send', { page: pageName, section, kind: m.querySelector('[data-kind][aria-pressed="true"]')?.dataset.kind, text: m.querySelector('#fb-text').value });
         close(); toast('Thank you. We read every one.');
       } catch (e) { toast(e.message, true); }
     };
   } });
+}
+
+// The parts of the page someone can point at: each heading is a section, and the smaller
+// headings, tabs and buttons inside it are its bits. Only what is on this page shows.
+function pageParts(screen) {
+  const visible = (el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+  const clean = (t) => t.replace(/\s+/g, ' ').trim();
+  const blockOf = (h) => {
+    let el = h;
+    while (el.parentElement && el.parentElement !== screen && el.parentElement.getBoundingClientRect().height < innerHeight * 0.85 && !el.parentElement.querySelector(':scope > h1, :scope > h2') ) el = el.parentElement;
+    if (el.parentElement && el.parentElement !== screen && el.parentElement.querySelectorAll('h1, h2').length === 1) el = el.parentElement;
+    return el;
+  };
+  const tops = [...screen.querySelectorAll('h1, h2')].filter(visible).filter((h) => clean(h.textContent).length && clean(h.textContent).length < 70 && !h.closest('.modal'));
+  const parts = [];
+  const seen = new Set();
+  tops.forEach((h, i) => {
+    const label = clean(h.textContent);
+    if (seen.has(label)) return; seen.add(label);
+    const el = blockOf(h);
+    const next = tops[i + 1];
+    const inRange = (x) => (h.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) && (!next || (x.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const kidSeen = new Set([label]);
+    const named = '.lane > h3, .choice-label, h3, h4, summary, [role="tab"], th, .item > b, .item b:first-child, .job h3, .stat .label, .mini > b';
+    const first = (x) => clean([...x.childNodes].map((n) => n.textContent.trim()).filter(Boolean)[0] || x.textContent).replace(/\s*\(\d+\)$/, '');
+    const kids = [...screen.querySelectorAll(`${named}, button, a.btn`)]
+      .filter((x) => visible(x) && inRange(x) && !x.closest('.modal, .nav'))
+      .map((x) => {
+        const isName = x.matches(named);
+        const card = !isName && x.matches('.mini, button.mini');
+        const text = (x.getAttribute('aria-label') || first(card && x.querySelector('b') ? x.querySelector('b') : x)).slice(0, 60);
+        const label = x.matches('th') ? `The ${text} column` : x.matches('.lane > h3') ? `The ${text} lane` : x.matches('.mini > b') || card ? `The ${text} card` : isName ? text : `The “${text}” button`;
+        const el = isName ? (x.closest('.choice, .lane, .item, .job, .stat, .card, .dz-group, details') || x) : x;
+        return { label, el, isName };
+      })
+      .filter((k) => k.label.length > 1 && !/“[×✕]”/.test(k.label) && !kidSeen.has(k.label) && kidSeen.add(k.label))
+      .sort((x, y) => y.isName - x.isName)
+      .slice(0, 24);
+    parts.push({ label, el, kids });
+  });
+  return parts.slice(0, 20);
+}
+
+// A soft pink ring around the spot someone picked, scrolled into view beside the panel.
+function spot(el) {
+  document.querySelector('.fb-ring')?.remove();
+  if (!el) { document.body.classList.remove('fb-open'); return; }
+  // Room to scroll the spot above the phone sheet, and sideways lanes brought into view.
+  document.body.classList.add('fb-open');
+  el.closest('.kanban, .scrollx')?.scrollTo({ left: el.offsetLeft - 16, behavior: 'smooth' });
+  const r0 = el.getBoundingClientRect();
+  const phone = innerWidth <= 700;
+  const navBottom = Math.max(0, document.querySelector('.nav')?.getBoundingClientRect().bottom || 0);
+  const sheetTop = phone ? (document.querySelector('.modal-back.side .modal')?.getBoundingClientRect().top || innerHeight * 0.5) : innerHeight;
+  const room = sheetTop - navBottom;
+  scrollTo({ top: scrollY + r0.top - navBottom - Math.max(14, (room - Math.min(r0.height, room)) / 2), behavior: 'smooth' });
+  const ring = document.createElement('div');
+  ring.className = 'fb-ring';
+  document.body.append(ring);
+  const place = () => { if (!ring.isConnected) return; const r = el.getBoundingClientRect(); Object.assign(ring.style, { top: `${r.top - 6}px`, left: `${r.left - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` }); requestAnimationFrame(place); };
+  place();
 }
 
 function currentJobId() { const m = location.hash.match(/^#\/job\/([^/]+)/); return m ? decodeURIComponent(m[1]) : null; }

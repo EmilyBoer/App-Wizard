@@ -1145,3 +1145,11 @@ a.mini.mini-link { display: flex; flex-direction: column; text-decoration: none;
 html.light-app .ask { background: var(--plum-night); color: #fff; border-color: var(--plum-night); }
 html.light-app .ask svg { color: var(--pink); }
 html.light-app .ask:hover { background: var(--plum); border-color: var(--plum); color: #fff; }
+/* Feedback opens as a side panel so the page stays in view, and a pink ring shows the spot picked. */
+.modal-back.side { background: rgb(38 27 42 / .18); justify-content: flex-end; align-items: stretch; padding: 12px; }
+.modal-back.side .modal { width: min(440px, 100%); max-height: none; height: 100%; }
+.fb-ring { position: fixed; z-index: 79; pointer-events: none; border-radius: 14px; box-shadow: 0 0 0 3px var(--pink), 0 0 0 5px var(--plum-night), 0 0 0 9999px rgb(38 27 42 / .12); transition: top .15s, left .15s, width .15s, height .15s; }
+@media (max-width: 700px) { .modal-back.side { align-items: flex-end; padding: 0; } .modal-back.side .modal { height: auto; max-height: 55vh; border-radius: 20px 20px 0 0; } }
+.modal-back.side { background: transparent; }
+.fb-ring { box-shadow: 0 0 0 3px var(--pink), 0 0 0 5px var(--plum-night), 0 0 0 9999px rgb(38 27 42 / .22); }
+@media (max-width: 700px) { body.fb-open { padding-bottom: 60vh; } }
