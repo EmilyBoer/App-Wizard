@@ -25,7 +25,11 @@ ${o.followUps.length ? `<div class="note att"><b>Follow-ups due:</b> ${o.followU
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
 ${[['New matches', fresh.length, '#/journey'], ['Ready to apply', ready.length, '#/journey'], ['Applied', o.counts.applied, '#/journey'], ['Interviewing', o.counts.interviewing, '#/interviews']].map(([l, n, h]) => `<a class="stat" href="${h}"><span class="small muted">${l}</span><b>${n || 0}</b></a>`).join('')}
 </div>
-${o.lastBatch ? `<details class="card quiet tight"><summary class="small"><b>Morning check</b> · ${esc(ago(o.lastBatch.at))} · ${o.lastBatch.made} made ready</summary><ul class="small">${o.lastBatch.log.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}
+${o.lastBatch ? (() => { // One plain line (Emily, December 20: "9 matches, 36 hidden" was confusing).
+  const b = o.lastBatch, n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const parts = [b.found != null ? n(b.found, 'new match', 'new matches') : null, b.made ? `${n(b.made, 'application', 'applications')} ready for you` : null].filter(Boolean);
+  const problems = (b.log || []).filter((l) => !/^Ready: /.test(l) && !/^Checked job sites/.test(l));
+  return `<p class="small muted morning-line">Our morning check, ${esc(ago(b.at))}: ${parts.length ? parts.join(', ') : 'nothing new'}.${problems.length ? ` <span title="${esc(problems.join(' '))}">Something didn’t work; we’ll try again tomorrow.</span>` : ''}</p>`; })() : ''}
 
 ${ready.length ? `<section class="stack"><h2>Ready for you to send</h2><div class="grid">${ready.map((t) => pipeCard(t)).join('')}</div></section>` : ''}
 
@@ -50,7 +54,7 @@ ${fresh.length ? `<div class="grid">${fresh.slice(0, 24).map((j) => jobCard(j)).
       },
     }),
     weak: () => { showWeak = true; paint(); },
-    refresh: (b) => act(b, async () => { const r = await call('jobs.refresh'); toast(`${r.kept} matches, ${r.hidden} hidden by your rules.`); paint(); app.refresh(); }),
+    refresh: (b) => act(b, async () => { const r = await call('jobs.refresh'); toast(r.kept === 1 ? '1 new match.' : `${r.kept} new matches.`); paint(); app.refresh(); }),
     batch: (b) => act(b, async () => { const r = await call('batch.run'); toast(`${r.made} application${r.made === 1 ? '' : 's'} ready.`); paint(); app.refresh(); }),
     hidden: async () => {
       const { jobs } = await call('jobs.list', { view: 'hidden' });

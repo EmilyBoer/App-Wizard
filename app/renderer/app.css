@@ -1031,3 +1031,6 @@ html.light-app :is(.input, input[type=text], input[type=email], input[type=passw
 .vault-tag { display: inline-flex; align-items: center; gap: 6px; }
 .vault-x { background: none; border: 0; padding: 0 2px; font: inherit; line-height: 1; cursor: pointer; color: inherit; opacity: .7; }
 .vault-x:hover { opacity: 1; }
+/* Journey cards that open the job page read as cards, not underlined links. */
+a.mini.mini-link { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
+.morning-line { margin: 0; }

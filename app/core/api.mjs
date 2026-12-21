@@ -1011,7 +1011,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'batch.run': ({ reason = 'manual' } = {}) => once('batch', async () => {
       const s = store(), settings = s.get('settings');
       const log = [];
-      try { const r = await methods['jobs.refresh'](); log.push(`Checked job sites: ${r.kept} matches, ${r.hidden} hidden.`); } catch (e) { log.push(e.message); }
+      let found = 0;
+      try { const r = await methods['jobs.refresh'](); found = r.kept; } catch (e) { log.push(e.message); }
       const tracker = s.get('tracker');
       const docsFor = new Set(s.get('documents').list.map((d) => d.jobId));
       const all = s.get('jobs').list.filter((j) => !j.hiddenBecause && j.description && !docsFor.has(j.id));
@@ -1022,7 +1023,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       for (const j of fresh) {
         try { await methods['docs.make']({ jobId: j.id }); log.push(`Ready: ${j.title} at ${j.company}.`); } catch (e) { log.push(`${j.title} at ${j.company}: ${e.message}`); }
       }
-      s.update('settings', (x) => { x.lastBatch = { at: now().toISOString(), reason, log, made: fresh.length }; });
+      s.update('settings', (x) => { x.lastBatch = { at: now().toISOString(), reason, log, made: fresh.length, found }; });
       onEvent({ type: 'batch', log });
       return { log, made: fresh.length };
     }),

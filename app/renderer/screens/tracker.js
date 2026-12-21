@@ -32,7 +32,7 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
     root.__list = list; root.__labels = labels; root.__statuses = statuses;
   };
   // A saved job's next step is its application: tapping it makes the resume and letter, and it moves to Ready to apply.
-  const card = (t, today) => t.status === 'saved' && t.jobId ? `<div class="mini mini-go"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span><div class="mini-acts"><a class="mini-cta" href="#/job/${encodeURIComponent(t.jobId)}/draft">Create my application →</a><button type="button" class="mini-no" data-act="notmatch" data-job="${esc(t.jobId)}">Not a match</button></div></div>` : `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
+  const card = (t, today) => t.status === 'saved' && t.jobId ? `<div class="mini mini-go"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span><div class="mini-acts"><a class="mini-cta" href="#/job/${encodeURIComponent(t.jobId)}/draft">Create my application →</a><button type="button" class="mini-no" data-act="notmatch" data-job="${esc(t.jobId)}">Not a match</button></div></div>` : t.jobId ? `<a class="mini mini-link" href="#/job/${encodeURIComponent(t.jobId)}"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.followUp && ['applied', 'interviewing'].includes(t.status) ? `<span class="muted">Follow up ${esc(t.followUp)}</span>` : ''}</a>` : `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
   on(root, {
     view: () => { view = view === 'board' ? 'table' : 'board'; try { sessionStorage.setItem('aw-tracker-view', view); } catch {} paint(); },
     filter: (b) => { filter = b.dataset.s; paint(); },
@@ -45,7 +45,7 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
     open: (b) => {
       const t = root.__list.find((x) => x.id === b.dataset.id);
       modal(`<div class="row between"><div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div></div>
-${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">Open the posting</a>` : ''}
+
 ${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}
 <label class="field">Status<select id="st">${root.__statuses.filter((s) => s !== 'offer' || s === t.status).map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${root.__labels[s]}</option>`).join('')}</select></label>
 <div class="stack-s"><b class="small">Files sent</b><span class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}" data-close>${esc(t.resumeFile || 'Resume')}</a>` : 'No resume made in Margo.'}${t.letterDocId ? `<br><a href="#/doc/${t.letterDocId}" data-close>${esc(t.letterFile || 'Cover letter')}</a>` : ''}</span></div>
