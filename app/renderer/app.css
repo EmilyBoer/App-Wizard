@@ -13,7 +13,7 @@
   --mist: #CBB8CC;
   --pink: #F3C1EA;
   --lime: #D8EBAE;
-  --eggshell: #F6EFEC;
+  --eggshell: #F7F2F8;  /* was cream #F6EFEC; Emily, December 20: no cream or beige anywhere. Name kept so every use changes at once. */
   --paper-white: #FFFFFF; /* resumes and letters only */
 
   --font-main: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif; /* the only typeface */
