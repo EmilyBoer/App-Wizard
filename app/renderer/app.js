@@ -66,8 +66,7 @@ function openFeedback() {
 <label class="field">Where?<select id="fb-sec">${opt('general', `In general, not one spot`)}${parts.map((p, i) => opt(i, p.label)).join('')}</select></label>
 <label class="field" id="fb-subwrap" hidden>Which bit?<select id="fb-sub"></select></label>
 <label class="field">What happened?<textarea id="fb-text" style="min-height:120px" placeholder="What you did, what you expected, and what happened instead."></textarea></label>
-<div class="row" id="fb-speak"></div>
-<div class="row"><button class="btn primary" id="fb-send">Send it</button><button class="btn" data-close>Cancel</button></div>`, { side: true, onClose: () => spot(null), onMount: (m, close) => {
+<div class="row fb-foot"><button class="btn primary" id="fb-send">Send it</button><span id="fb-speak"></span><button class="btn" data-close>Cancel</button></div>`, { side: true, onClose: () => spot(null), onMount: (m, close) => {
     const sp = m.querySelector('#fb-speak');
     if (canSpeak()) sp.append(micButton(m.querySelector('#fb-text'))); else sp.innerHTML = `<span class="tiny muted">Rather talk? ${esc(dictateHint().replace(/^p/, 'P'))}.</span>`;
     m.querySelectorAll('[data-kind]').forEach((c) => (c.onclick = () => m.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', String(x === c)))));

@@ -1153,3 +1153,14 @@ html.light-app .ask:hover { background: var(--plum); border-color: var(--plum); 
 .modal-back.side { background: transparent; }
 .fb-ring { box-shadow: 0 0 0 3px var(--pink), 0 0 0 5px var(--plum-night), 0 0 0 9999px rgb(38 27 42 / .22); }
 @media (max-width: 700px) { body.fb-open { padding-bottom: 60vh; } }
+.modal-back.side .modal { width: min(520px, 100%); }
+.modal-back.side .modal > .row[role="group"] { flex-wrap: nowrap; }
+.fb-foot { flex-wrap: nowrap; align-items: center; }
+.fb-foot #fb-speak { display: contents; }
+.fb-foot [data-close] { margin-left: auto; }
+@media (max-width: 700px) { .modal-back.side .modal > .row[role="group"] { flex-wrap: wrap; } }
+.modal-back.side .modal { width: min(560px, 100%); }
+.modal-back.side .modal > .row[role="group"] > * { white-space: nowrap; }
+#fb-subwrap[hidden] { display: none !important; }
+.fb-foot [data-close] { margin-left: 4px; }
+.fb-foot .btn { min-height: 44px; }
