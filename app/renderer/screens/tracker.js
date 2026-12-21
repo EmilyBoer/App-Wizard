@@ -16,19 +16,17 @@ export async function render(root, _p, app, name) {
     const today = new Date().toISOString().slice(0, 10);
     root.innerHTML = `<div class="${embedded ? 'stack' : 'page'}">
 <div class="head"><div>${embedded ? '<h2>Your journey</h2>' : '<h1>Your journey</h1>'}<p class="muted small">Every job you’ve saved, applied to or heard back from, with the exact files you sent.</p></div>
-<div class="row"><button class="btn" data-act="view">${view === 'board' ? 'Show as a table' : 'Show as a board'}</button><button class="btn" data-act="csv">Download as spreadsheet (CSV)</button><button class="btn secondary" data-act="addapplied">Add a job I applied to</button></div></div>
+<div class="row"><button class="btn" data-act="view">${view === 'board' ? 'Show as a table' : 'Show as a board'}</button><button class="btn secondary" data-act="addapplied">Add a job I applied to</button></div></div>
 <div class="row">${FILTERS.map((s) => `<button class="chip" aria-pressed="${filter === s}" data-act="filter" data-s="${s}">${s === 'active' ? 'Active' : s === 'all' ? 'Everything' : labels[s]} (${s === 'all' ? list.filter((t) => everything.includes(t.status)).length : s === 'active' ? list.filter((t) => active.includes(t.status)).length : list.filter((t) => t.status === s).length})</button>`).join('')}</div>
 ${!list.length ? '<div class="empty"><b>Nothing tracked yet.</b><span class="muted small">Say yes to a job, make an application, or add one you applied to elsewhere.</span></div>' : view === 'board' ? `
 <div class="kanban">${(filter === 'active' ? active : filter === 'all' ? everything : [filter]).map((s) => { const items = shown.filter((t) => t.status === s); return `<div class="lane"><h3><span>${labels[s]}</span><span class="lane-count">${items.length}</span></h3>${items.map((t) => card(t, today)).join('') || '<span class="lane-empty">Nothing here yet</span>'}</div>`; }).join('')}</div>` : `
-<div class="scrollx"><table class="t"><thead><tr><th>Job</th><th>Status</th><th>Fit</th><th>Pay</th><th>Found</th><th>Applied</th><th>Files</th><th>Next</th></tr></thead><tbody>
-${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(t.jobId)}">${esc(t.title)}</a>` : esc(t.title)}</b><br><span class="small muted">${esc(t.company)}${t.location ? ` · ${esc(t.location)}` : ''}</span></td>
-<td><select data-status="${t.id}" style="width:auto;padding:4px 8px">${statuses.filter((s) => s !== 'offer' || s === t.status).map((s) => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${labels[s]}</option>`).join('')}</select></td>
-<td class="small">${esc(t.fit || '')}${t.rationale ? `<br><span class="muted">${esc(t.rationale)}</span>` : ''}</td><td class="small">${esc(t.salary || '')}</td><td class="small">${(t.dateFound || '').slice(0, 10)}</td><td class="small">${(t.dateApplied || '').slice(0, 10)}</td>
-<td class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}">Resume</a>` : ''}${t.letterDocId ? ` · <a href="#/doc/${t.letterDocId}">Letter</a>` : ''}</td>
-<td class="small">${nextFollow(t, today)} <button class="btn link small" data-act="open" data-id="${t.id}">Details</button></td></tr>`).join('')}
+<div class="scrollx"><table class="t journey-table"><thead><tr><th>Job</th><th>Status</th><th>Next</th><th></th></tr></thead><tbody>
+${shown.map((t) => `<tr><td><b>${esc(t.title)}</b><br><span class="small muted">${esc(t.company)}</span></td>
+<td>${tag(labels[t.status] || t.status, STATUS_TAG[t.status])}</td>
+<td class="small">${nextFollow(t, today)}</td>
+<td class="small"><div class="row-acts">${t.status === 'saved' && t.jobId ? `<a class="mini-cta" href="#/job/${encodeURIComponent(t.jobId)}/draft">Create application</a><button type="button" class="mini-no" data-act="notmatch" data-job="${esc(t.jobId)}">Not a match</button>` : `<button class="btn link small" data-act="open" data-id="${t.id}">Details</button>`}</div></td></tr>`).join('')}
 </tbody></table></div>`}
 </div>`;
-    root.querySelectorAll('[data-status]').forEach((s) => (s.onchange = async () => { await call('tracker.status', { id: s.dataset.status, status: s.value }); toast('Updated.'); paint(); app.refresh(); }));
     root.__list = list; root.__labels = labels; root.__statuses = statuses;
   };
   // A saved job's next step is its application: tapping it makes the resume and letter, and it moves to Ready to apply.
@@ -73,5 +71,8 @@ ${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}<
 function nextFollow(t, today) {
   const f = t.followUps.find((x) => !x.done);
   if (!f) return '';
-  return f.due <= today ? `<span style="color:var(--alert);font-weight:600">Follow up today</span>` : `<span class="muted">Follow up ${esc(f.due)}</span>`;
+  return f.due <= today ? `<span style="color:var(--alert);font-weight:600">Follow up today</span>` : `<span class="muted">Follow up ${esc(shortDate(f.due))}</span>`;
 }
+
+// Status follows what people do (Draft, I applied, …), so the table shows it as a tag, not a dropdown (Emily, December 20).
+function shortDate(d) { if (!d) return ''; const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ''; const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1]; return `${mon} ${Number(m[3])}${m[1] !== String(new Date().getFullYear()) ? `, ${m[1]}` : ''}`; }

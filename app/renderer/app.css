@@ -1135,3 +1135,9 @@ a.mini.mini-link { display: flex; flex-direction: column; text-decoration: none;
 #dz-lhead { display: none; }
 /* The template pictures are the content: no box around them. */
 .dz-group[data-g="tpl"] > .dz-body { background: none; box-shadow: none; padding: 4px 0 0; }
+.nowrap { white-space: nowrap; }
+/* Journey table: the same things as the board, in rows (Emily, December 20). */
+.journey-table td { vertical-align: middle; }
+.row-acts { display: flex; gap: 14px; align-items: center; justify-content: flex-end; white-space: nowrap; }
+.row-acts .mini-cta { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--plum-night); color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; }
+.row-acts .mini-cta:hover { background: var(--plum); }
