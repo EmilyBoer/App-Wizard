@@ -831,6 +831,15 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return j.match;
     }),
     // "Have you done this?": a yes goes into the vault in their own words, under the job they pick; then we check the fit again.
+    // Turn what someone said about a gap into one resume line, using only their words (numbers checked).
+    'jobs.gapLine': async ({ id: jid, index, said }) => {
+      const j = jobById(jid);
+      const want = (j.match?.mustHaves || []).filter((x) => x.fit === 'gap')[index]?.want || j.match?.gapQuestions?.[index] || '';
+      const answer = String(said || '').trim().slice(0, 2000);
+      if (answer.length < 8) throw new UserError('Tell us a little about it first.');
+      const out = await ai.rewriteBullet(claude(), { text: '', question: `Have you done this: ${want}?`, answer });
+      return { text: out.text || answer };
+    },
     'jobs.answerGap': async ({ id: jid, index, answer, yes, roleId }) => {
       const j = jobById(jid);
       if (!j.match?.gapQuestions?.[index]) throw new UserError('That question is gone. Check the fit again.');

@@ -1,6 +1,6 @@
-import { call, esc, tag, act, toast, on, modal, posted, STATUS_TAG, working, aw } from '../lib.js';
+import { call, esc, tag, act, toast, on, modal, posted, STATUS_TAG, working, aw, canSpeak } from '../lib.js';
 
-const FIT = { direct: ['Direct', 'var(--good)'], related: ['Related', 'var(--info)'], gap: ['Gap', 'var(--attention)'] };
+const FIT = { direct: ['Direct', 'var(--good)'], related: ['Related', 'var(--info)'], gap: ['Fill in', 'var(--attention)'] };
 
 export async function render(root, [jobId, then], app) {
   let profile = await call('profile.get');
@@ -10,12 +10,12 @@ export async function render(root, [jobId, then], app) {
     const m = j.match;
     const resume = j.documents.find((d) => d.kind === 'resume'), letter = j.documents.find((d) => d.kind === 'letter');
     const t = j.tracker;
-    root.innerHTML = `<div class="page"><div class="split">
+    root.innerHTML = `<div class="page"><div>
 <section class="main">
   <a href="#/dashboard" class="small">← All jobs</a>
   <div><div class="row">${t ? tag(trLabel(t.status), STATUS_TAG[t.status]) : ''}<span class="small muted">${esc(posted(j))}</span></div>
   <h1>${esc(j.title)}</h1><div style="font-size:18px">${esc([j.company, j.location, j.payText].filter(Boolean).join(' · '))}</div>
-  ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="small">View the posting</a>` : ''}</div>
+  ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="small" style="display:inline-block;margin:4px 0 16px">View the posting</a>` : ''}</div>
   ${j.hiddenBecause?.length ? `<div class="note att">Hidden from your matches: ${esc(j.hiddenBecause.join(' '))}</div>` : ''}
   ${!j.description ? `<section class="card featured"><h2>Paste the job description</h2><p class="muted">${j.fromAlert ? `${esc(j.fromAlert)} doesn’t let us read the job. ` : ''}View the posting, copy the description, and paste it here so we can check the fit and write your application.</p>
   ${j.searchUrl ? `<div class="row"><a class="btn secondary" href="${esc(j.searchUrl)}" target="_blank" rel="noopener">Find this job online</a>${j.alertPosted || j.alertPay ? `<span class="small muted">${esc([j.alertPay, j.alertPosted].filter(Boolean).join(' · '))}</span>` : ''}</div>` : ''}
@@ -23,30 +23,40 @@ export async function render(root, [jobId, then], app) {
 
   ${j.description ? `<section class="stack"><h2>Why it’s a match</h2>
   ${m ? `<p>${esc(m.why)}</p>
-  <div class="fitgrid">
-    <div><div class="small muted">Qualified</div><b style="color:${m.qualified?.ok ? 'var(--good)' : 'var(--attention)'}">${m.qualified?.ok ? '✓ Yes' : 'Partly'}</b><div class="small">${(m.mustHaves || []).filter((x) => x.fit !== 'gap').length} of ${(m.mustHaves || []).length} must-haves</div></div>
-    <div><div class="small muted">Direction</div><b>${esc(cap(m.direction?.label))}</b><div class="small">${esc(m.direction?.note || '')}</div></div>
-    <div><div class="small muted">Mission</div><b>${esc(cap(m.mission?.label))}</b><div class="small">${esc(m.mission?.note || '')}</div></div>
-    <div><div class="small muted">Practical</div><b style="color:${m.practical?.ok ? 'var(--good)' : 'var(--attention)'}">${m.practical?.ok ? '✓ Passes' : 'Check'}</b><div class="small">${esc(m.practical?.note || '')}</div></div>
+  ${(() => { // Emily, December 20: the four fit boxes as rows, and "They want" plus "Have you done this?" as one list.
+    const tile = (label, value, note, ok) => `<div class="fit-row"><span class="fit-label">${label}</span><b class="fit-val"${ok === false ? ' style="color:var(--attention)"' : ''}>${value}</b><span class="small muted">${esc(note || '')}</span></div>`;
+    const must = m.mustHaves || [];
+    const gaps = must.map((x, i) => (x.fit === 'gap' ? i : -1)).filter((i) => i >= 0);
+    // Closest thing in their vault, so they have a starting point: the bullet sharing the most words with the ask.
+    const words = (t) => new Set(String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+    const all = profile.roles.flatMap((r) => r.bullets.filter((bb) => !bb.variantOf).map((bb) => ({ text: bb.text, where: r.company })));
+    const closest = (want) => { const w = words(want); let best = null, score = 0; for (const x of all) { const n = [...words(x.text)].filter((y) => w.has(y)).length; if (n > score) { score = n; best = x; } } return score >= 2 ? best : null; };
+    const roleOpts = profile.roles.map((r) => `<option value="${r.id}">${esc(r.title)} · ${esc(r.company)}</option>`).join('');
+    return `<div class="list fit-rows">
+    ${tile('Qualified', m.qualified?.ok ? '✓ Yes' : 'Partly', `${must.filter((x) => x.fit !== 'gap').length} of ${must.length} must-haves`, m.qualified?.ok)}
+    ${tile('Direction', esc(cap(m.direction?.label)), m.direction?.note)}
+    ${tile('Mission', esc(cap(m.mission?.label)), m.mission?.note)}
+    ${tile('Practical', m.practical?.ok ? '✓ Passes' : 'Check', m.practical?.note, m.practical?.ok)}
   </div>
-  <div class="scrollx"><table class="t"><thead><tr><th>They want</th><th>From your profile</th><th>Fit</th></tr></thead><tbody>
-  ${(m.mustHaves || []).map((x) => `<tr><td>${esc(x.want)}</td><td class="${x.bulletId ? '' : 'muted'}">${esc(bulletText(x.bulletId) || 'Not in your profile yet')}</td><td style="color:${FIT[x.fit]?.[1]};font-weight:600">${FIT[x.fit]?.[0] || ''}</td></tr>`).join('')}
-  </tbody></table></div>
-  ${(m.gapQuestions || []).some((_, i) => !(m.gapAnswers || {})[i]) ? `<section class="card tight stack"><h3>Have you done this?</h3><p class="small muted">This job asks for things we couldn’t find in your bullet vault. If you’ve done them, tell us in your own words and we’ll add them. We never assume.</p>
-  ${m.gapQuestions.map((q, i) => ((m.gapAnswers || {})[i] ? '' : `<div class="stack-s gap-q" data-gap="${i}"><b>${esc(q)}</b>
-    <div class="row"><button class="btn small secondary" data-act="gapyes" data-i="${i}">Yes, I have</button><button class="btn small" data-act="gapno" data-i="${i}">Not really</button></div>
-    <div class="stack-s hidden gap-form"><label class="field">Tell us what you did<textarea class="gap-text" placeholder="Where, what you did, and what happened. Real numbers only." style="min-height:70px"></textarea></label>
-    <label class="field">At which job?<select class="gap-role">${profile.roles.map((r) => `<option value="${r.id}">${esc(r.title)} · ${esc(r.company)}</option>`).join('')}</select></label>
-    <div class="row"><button class="btn small secondary" data-act="gapsave" data-i="${i}" data-busy="Adding…">Add it to my vault</button></div></div></div>`)).join('')}</section>` : ''}
+  <h3>What they want</h3>
+  <div class="list want-rows">${must.map((x, i) => {
+      const gi = gaps.indexOf(i), q = gi >= 0 ? (m.gapQuestions || [])[gi] : null, answered = gi >= 0 ? (m.gapAnswers || {})[gi] : null;
+      if (x.fit !== 'gap') return `<div class="want-row"><div class="want-ask">${esc(x.want)}</div><div class="want-have">${esc(bulletText(x.bulletId) || '')}</div><span class="want-fit" style="color:${FIT[x.fit]?.[1]}">${FIT[x.fit]?.[0] || ''}</span></div>`;
+      const near = closest(x.want);
+      return `<div class="want-row want-gap" data-gap="${gi}"><div class="want-ask">${esc(x.want)}</div><div class="want-have stack-s">${answered === 'no' ? '<span class="muted">You said not really. We won’t claim it.</span>' : answered === 'yes' ? '<span class="muted">Added to your vault.</span>' : `<b>Have you done this?</b>${q && q !== x.want ? `<span class="small muted">${esc(q)}</span>` : ''}${near ? `<span class="small">Closest we have: “${esc(near.text)}” <span class="muted">(${esc(near.where)})</span></span>` : ''}
+        <div class="gap-input"><textarea class="gap-text" placeholder="Where, what you did, and what happened. Or tap the mic and just tell us." style="min-height:64px"></textarea><button type="button" class="ask-margo" data-act="askmargo" data-i="${gi}" title="${canSpeak() ? 'Talk to Margo: tell us what you did and we’ll write it up' : 'Ask Margo to write it up from what you typed'}" aria-label="Ask Margo">${canSpeak() ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 4.9L19 8.7l-4.1 3.4L16.2 17 12 14.3 7.8 17l1.3-4.9L5 8.7l5.2-1.8z"/></svg>'}<span>Ask Margo</span></button></div>
+        <p class="tiny muted gap-said" role="status" aria-live="polite"></p>
+        <div class="row"><select class="gap-role" aria-label="At which job">${roleOpts}</select><button class="btn small secondary" data-act="gapsave" data-i="${gi}" data-busy="Adding…">Add to my vault</button><button class="btn small" data-act="gapno" data-i="${gi}">Not really</button></div>`}</div><span class="want-fit" style="color:${FIT.gap[1]}">${answered ? '' : FIT.gap[0]}</span></div>`;
+    }).join('')}</div>`; })()}
   <button class="btn link" data-act="explain" data-force="1" style="align-self:flex-start">Check again</button>`
   : `<div class="row"><span class="muted">${esc((j.scoreReasons || []).join(' · '))}</span><button class="btn secondary" data-act="explain" data-busy="Checking the fit…">Check the fit</button></div>`}
   </section>
 
   <section class="stack"><h2>Your application</h2>
-  <div class="list">
-    <div class="item">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<div class="grow"><div>Tailored resume</div><div class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</div></div>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
-    <div class="item">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<div class="grow"><div>Cover letter</div><div class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</div></div>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
-    <div class="item">${tag('Your call', 'att')}<div class="grow"><div>Form answers</div><div class="small">Saved answers are filled in for you. Anything personal that you haven’t saved, we ask you. <a href="#/setup/8">Your saved answers</a></div></div></div>
+  <div class="app-cards">
+    <div class="app-card">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Tailored resume</b><span class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</span>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
+    <div class="app-card">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Cover letter</b><span class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</span>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
+    <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/setup/8">Your saved answers</a></div>
   </div>
   <div class="row">
     ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft my application</button>`}
@@ -57,9 +67,8 @@ export async function render(root, [jobId, then], app) {
   <div class="row">${t && t.status !== 'applied' ? '<button class="btn small" data-act="applied">I applied</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}<button class="btn small" data-act="no">Not for me</button></div>
   </section>
 
-  <details class="card"><summary><b>Job description</b></summary><div class="small" style="white-space:pre-wrap;margin-top:12px">${esc(j.description)}</div><button class="btn small" data-act="edittext" style="align-self:flex-start">Edit description</button></details>` : ''}
+  ` : ''}
 </section>
-<aside class="side card quiet" style="position:sticky;top:84px"><h2>Chat about this job</h2><p class="small muted">Ask anything: how you fit, what to say about a gap, what to ask them. If you mention something new about your experience, we’ll offer to add it.</p><button class="btn secondary" data-act="chat">Ask Margo</button></aside>
 </div></div>`;
   };
   on(root, {
@@ -70,6 +79,25 @@ export async function render(root, [jobId, then], app) {
     chat: () => app.openChat(jobId),
     gapyes: (b) => { const row = root.querySelector(`[data-gap="${b.dataset.i}"]`); row.querySelector('.gap-form').classList.remove('hidden'); row.querySelector('.gap-text').focus(); },
     gapno: async (b) => { await call('jobs.answerGap', { id: jobId, index: Number(b.dataset.i), yes: false }); paint(); },
+    // Ask Margo (Emily, December 20): talk (or type), then Margo writes it as one resume line from only what you said.
+    askmargo: async (b) => {
+      const row = root.querySelector(`[data-gap="${b.dataset.i}"]`), ta = row.querySelector('.gap-text'), said = row.querySelector('.gap-said');
+      const tidy = async () => {
+        const raw = ta.value.trim(); if (raw.length < 8) { said.textContent = 'Tell us a little about it first.'; return; }
+        said.textContent = 'Margo is writing it up…'; b.disabled = true;
+        try { const r = await call('jobs.gapLine', { id: jobId, index: Number(b.dataset.i), said: raw }); ta.value = r.text; said.textContent = 'Written from what you said. Edit anything, then add it to your vault.'; }
+        catch (e) { said.textContent = e.message; } finally { b.disabled = false; }
+      };
+      if (!canSpeak()) return tidy();
+      if (b.__rec) { b.__rec.stop(); return; }
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new Rec(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+      const start = ta.value ? `${ta.value.trimEnd()} ` : '';
+      rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; ta.value = start + t.trim(); };
+      rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Allow the microphone in your browser to talk to Margo.', true); };
+      rec.onend = () => { b.__rec = null; b.classList.remove('listening'); tidy(); };
+      b.__rec = rec; rec.start(); b.classList.add('listening'); said.textContent = 'Listening… tap again when you’re done.';
+    },
     gapsave: (b) => act(b, async () => {
       const row = root.querySelector(`[data-gap="${b.dataset.i}"]`);
       await call('jobs.answerGap', { id: jobId, index: Number(b.dataset.i), yes: true, answer: row.querySelector('.gap-text').value, roleId: row.querySelector('.gap-role').value });

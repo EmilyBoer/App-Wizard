@@ -14,7 +14,12 @@ export async function render(root, params, app, name) {
 <div class="head"><div><h1>Documents</h1><p class="muted">Every resume and cover letter we made for you, and every file you’ve given us.</p></div></div>
 <details class="fold" data-fold="made" ${isOpen('made') ? 'open' : ''}><summary><h2>Made by Margo</h2><span class="muted small">${docs.length} document${docs.length === 1 ? '' : 's'}</span></summary><div class="stack">
 ${!docs.length ? '<div class="empty"><b>Nothing yet.</b><span class="muted small">Open a job and press Draft my application, or we’ll get it ready in the morning.</span></div>' : `
-<div class="list">${[...byJob.entries()].map(([jobId, ds]) => `<div class="item"><div class="grow"><div>${esc(ds[0].title)} · ${esc(ds[0].company)}</div><div class="small muted">${ds.map((d) => `<a href="#/doc/${d.id}">${d.kind === 'resume' ? 'Resume' : 'Cover letter'} v${d.version}</a> ${d.status === 'final' ? tag('Final', 'good') : tag('Draft', 'att')}`).join(' · ')}</div></div><a class="btn small" href="#/job/${encodeURIComponent(jobId)}">Job</a></div>`).join('')}</div>`}
+<div class="list doc-list made-list"><div class="made-row doc-head" aria-hidden="true"><span>Job</span><span>Resume</span><span>Cover letter</span><span></span></div>${[...byJob.entries()].map(([jobId, ds]) => {
+  // Emily, December 20: less crowded. One row per job; the newest resume and letter each in their own column, status in plain words.
+  const latest = (k) => ds.filter((d) => d.kind === k).sort((x, y) => y.version - x.version)[0];
+  const cell = (d, label) => d ? `<div class="made-doc"><a href="#/doc/${d.id}" aria-label="Open the ${label.toLowerCase()}">Open</a><span class="tiny muted">${d.status === 'final' ? 'Final' : 'Draft'}${d.version > 1 ? ` · version ${d.version}` : ''}</span></div>` : '<span class="tiny muted">None yet</span>';
+  return `<div class="made-row"><div class="doc-file"><b>${esc(ds[0].title)}</b><span class="small muted">${esc(ds[0].company)}</span></div>${cell(latest('resume'), 'Resume')}${cell(latest('letter'), 'Cover letter')}<div class="doc-act"><a href="#/job/${encodeURIComponent(jobId)}">View job</a></div></div>`;
+}).join('')}</div>`}
 </div></details>
 <details class="fold" data-fold="files" ${isOpen('files') ? 'open' : ''}><summary><h2>Your files</h2><span class="muted small">${st.materials.length} file${st.materials.length === 1 ? '' : 's'}</span></summary><div class="stack">
 ${st.profileStale ? '<div class="row"><button class="btn primary" data-act="rebuild" data-busy="Reading your new files…">Update my profile from new files</button></div>' : ''}
