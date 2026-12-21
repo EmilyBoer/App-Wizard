@@ -32,7 +32,7 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
     root.__list = list; root.__labels = labels; root.__statuses = statuses;
   };
   // A saved job's next step is its application: tapping it makes the resume and letter, and it moves to Ready to apply.
-  const card = (t, today) => t.status === 'saved' && t.jobId ? `<div class="mini mini-go"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span><div class="mini-acts"><a class="mini-cta" href="#/job/${encodeURIComponent(t.jobId)}/draft">Create application</a><button type="button" class="mini-no" data-act="notmatch" data-job="${esc(t.jobId)}">Not a match</button></div></div>` : t.jobId ? `<a class="mini mini-link" href="#/job/${encodeURIComponent(t.jobId)}"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.followUp && ['applied', 'interviewing'].includes(t.status) ? `<span class="muted">Follow up ${esc(t.followUp)}</span>` : ''}</a>` : `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
+  const card = (t, today) => t.status === 'saved' && t.jobId ? `<div class="mini mini-go"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span><div class="mini-acts"><a class="mini-cta" href="#/job/${encodeURIComponent(t.jobId)}/draft">Create application</a><button type="button" class="mini-no" data-act="notmatch" data-job="${esc(t.jobId)}">Not a match</button></div></div>` : `<button class="mini" data-act="open" data-id="${t.id}" style="text-align:left;cursor:pointer"><b>${esc(t.title)}</b><span class="muted">${esc(t.company)}</span>${t.salary ? `<span class="muted">${esc(t.salary)}</span>` : ''}${nextFollow(t, today) ? `<span>${nextFollow(t, today)}</span>` : ''}</button>`;
   on(root, {
     view: () => { view = view === 'board' ? 'table' : 'board'; try { sessionStorage.setItem('aw-tracker-view', view); } catch {} paint(); },
     filter: (b) => { filter = b.dataset.s; paint(); },
@@ -44,6 +44,12 @@ ${shown.map((t) => `<tr><td><b>${t.jobId ? `<a href="#/job/${encodeURIComponent(
     }),
     open: (b) => {
       const t = root.__list.find((x) => x.id === b.dataset.id);
+      // Emily, December 20: for jobs with a page, a short pop-up (no status, follow-ups or notes) that links to the full job page.
+      if (t.jobId) return modal(`<div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div>
+${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}
+<div class="stack-s"><b class="small">Files</b><span class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}" data-close>${esc(t.resumeFile || 'Resume')}</a>` : 'No resume made yet.'}${t.letterDocId ? `<br><a href="#/doc/${t.letterDocId}" data-close>${esc(t.letterFile || 'Cover letter')}</a>` : ''}</span></div>
+${t.history?.length ? `<details><summary class="small">History</summary><ul class="small">${t.history.map((h) => `<li>${esc(h.at.slice(0, 10))}: ${esc(root.__labels[h.status] || h.status)}${h.note ? ` (${esc(h.note)})` : ''}</li>`).join('')}</ul></details>` : ''}
+<div class="row"><a class="btn primary" href="#/job/${encodeURIComponent(t.jobId)}" data-close>Open the full job page</a><button class="btn" data-close>Close</button></div>`);
       modal(`<div class="row between"><div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div></div>
 
 ${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}

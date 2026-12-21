@@ -4,8 +4,8 @@
 import { dateKey } from './profile.mjs';
 import { GOOGLE as GOOGLE_FAMILIES } from './fonts.mjs';
 
-export const FONTS = ['Inter', 'Poppins', 'Lato', 'Open Sans', 'Roboto', 'Source Sans 3', 'Work Sans', 'Montserrat', 'Raleway', 'Lora', 'Source Serif 4', 'Merriweather', 'EB Garamond', 'Playfair Display'];
-export const SERIF = new Set(['Lora', 'Source Serif 4', 'Merriweather', 'EB Garamond', 'Playfair Display']);
+export const FONTS = ['Inter', 'Poppins', 'Lato', 'Open Sans', 'Roboto', 'Source Sans 3', 'Work Sans', 'Montserrat', 'Raleway', 'DM Sans', 'Manrope', 'Outfit', 'Space Grotesk', 'IBM Plex Sans', 'Archivo', 'Bricolage Grotesque', 'Syne', 'Lora', 'Source Serif 4', 'Merriweather', 'EB Garamond', 'Playfair Display', 'Newsreader', 'Fraunces', 'DM Serif Display', 'Cormorant Garamond', 'Instrument Serif'];
+export const SERIF = new Set(['Lora', 'Source Serif 4', 'Merriweather', 'EB Garamond', 'Playfair Display', 'Newsreader', 'Fraunces', 'DM Serif Display', 'Cormorant Garamond', 'Instrument Serif']);
 
 // Common Canva fonts and the closest included font.
 export const FONT_MATCH = {
