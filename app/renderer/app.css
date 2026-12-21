@@ -1109,3 +1109,29 @@ a.mini.mini-link { display: flex; flex-direction: column; text-decoration: none;
 @media (max-width: 900px) { .designer { grid-template-columns: minmax(0, 1fr); } .dz-preview { max-width: none; } }
 .dz-group :is(.list, .card) { box-shadow: inset 0 0 0 1px var(--mist) !important; }
 .kanban .mini b { line-height: 1.3; }
+
+/* Resume design page, round 2 (Emily, December 20: "it still looks not great"). Match the rest of the app:
+   headings sit outside the boxes (like Profile's "About you"), one white box per section, no accordions,
+   no box inside a box, every line the same pale weight, bigger template pictures, and a calm preview. */
+.dz-panel { gap: 28px; }
+.dz-group, html.light-app .dz-group { background: none !important; box-shadow: none !important; border-radius: 0; }
+.dz-group > summary { padding: 0 0 12px; min-height: 0; font-size: 20px; font-weight: 600; cursor: default; pointer-events: none; }
+.dz-group > summary::after { content: none; }
+.dz-body { background: var(--paper-white, #fff); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--mist); padding: 22px; gap: 14px; }
+.dz-body :is(.list, .card) { box-shadow: none !important; border: 0 !important; background: none !important; border-radius: 0; padding: 0; }
+.dz-body .list > .item, .dz-body .list > * + * { border-color: var(--mist) !important; }
+.dz-body .list > .item { padding-left: 0; padding-right: 0; }
+.dz-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; }
+.dz-thumb .dz-mini { border-radius: 8px; box-shadow: 0 0 0 1px var(--mist), 0 6px 18px rgb(55 40 57 / .06); }
+.dz-thumb:hover .dz-mini { box-shadow: 0 0 0 1px var(--plum), 0 8px 22px rgb(55 40 57 / .1); }
+.dz-thumb.on .dz-mini { box-shadow: 0 0 0 2px var(--plum-night), 0 8px 22px rgb(55 40 57 / .1); }
+.dz-thumb b { font-size: 15px; }
+.dz-bar { padding: 0 4px; }
+.dz-bar b { font-size: 20px; font-weight: 600; }
+.dz-stage, html.light-app .dz-stage { background: none !important; border-radius: 0; }
+.dz-scale iframe { box-shadow: 0 0 0 1px var(--mist), 0 18px 50px rgb(55 40 57 / .14); border-radius: 4px; }
+/* The letter preview under the resume read as a broken strip; the letter always matches the resume, so we just say so. */
+#dz-lstage, .dz-preview > .row.between:nth-of-type(2) { display: none; }
+#dz-lhead { display: none; }
+/* The template pictures are the content: no box around them. */
+.dz-group[data-g="tpl"] > .dz-body { background: none; box-shadow: none; padding: 4px 0 0; }

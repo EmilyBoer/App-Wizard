@@ -20,7 +20,7 @@ export async function renderDesigner(el, { dark = false } = {}) {
   <section class="dz-preview" aria-label="Live preview">
     <div class="row between dz-bar"><b id="dz-name"></b><span id="dz-fit" class="small muted" aria-live="polite"></span></div>
     <div class="dz-stage" id="dz-stage"><div class="dz-scale" id="dz-scale"><iframe id="dz-frame" title="Resume preview" scrolling="no"></iframe><div id="dz-breaks"></div></div></div>
-    <div class="row between"><b>Your cover letter</b><span class="small muted">Always matches your resume.</span></div>
+    <div class="row between" id="dz-lhead"><b>Your cover letter</b><span class="small muted">Always matches your resume.</span></div>
     <div class="dz-stage" id="dz-lstage"><div class="dz-scale" id="dz-lscale"><iframe id="dz-lframe" title="Cover letter preview" scrolling="no"></iframe></div></div>
   </section>
 </div>`;
@@ -29,7 +29,7 @@ export async function renderDesigner(el, { dark = false } = {}) {
   el.querySelector('#dz-lframe').onload = () => fit();
 
   const seg = (key, value, opts) => `<div class="seg" role="group">${opts.map(([v, l, icon]) => `<button type="button" data-set="${key}" data-val='${JSON.stringify(v)}' aria-pressed="${JSON.stringify(v) === JSON.stringify(value)}">${icon || ''}${l}</button>`).join('')}</div>`;
-  const group = (id, title, body, open = true) => `<details class="dz-group" data-g="${id}" ${open ? 'open' : ''}><summary>${title}</summary><div class="dz-body">${body}</div></details>`;
+  const group = (id, title, body) => `<details class="dz-group" data-g="${id}" open><summary>${title}</summary><div class="dz-body">${body}</div></details>`; // always open (December 20): sections, not accordions
   const icon = (kind) => ({
     single: '<svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true"><rect x="1" y="1" width="20" height="26" rx="2" fill="none" stroke="currentColor"/><rect x="4" y="5" width="14" height="2" fill="currentColor"/><rect x="4" y="10" width="14" height="1.5" fill="currentColor" opacity=".5"/><rect x="4" y="14" width="14" height="1.5" fill="currentColor" opacity=".5"/><rect x="4" y="18" width="10" height="1.5" fill="currentColor" opacity=".5"/></svg>',
     'sidebar-left': '<svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true"><rect x="1" y="1" width="20" height="26" rx="2" fill="none" stroke="currentColor"/><rect x="2" y="2" width="6" height="24" fill="currentColor" opacity=".25"/><rect x="10" y="5" width="9" height="2" fill="currentColor"/><rect x="10" y="10" width="9" height="1.5" fill="currentColor" opacity=".5"/><rect x="10" y="14" width="9" height="1.5" fill="currentColor" opacity=".5"/></svg>',
