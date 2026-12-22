@@ -1220,3 +1220,14 @@ html .job-main .job-head > div { margin: 0; }
 .dz-thumb .dz-mini { border-radius: 10px !important; }
 .dz-scale iframe { overflow: hidden; }
 @media (max-width: 560px) { .dz-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* Help answers are paragraphs, steps and links now. */
+.help-body { white-space: normal; }
+.help-body p { margin: 0 0 12px; } .help-body p:last-child { margin-bottom: 0; }
+.help-body ol { margin: 0 0 12px; padding-left: 22px; } .help-body li { margin: 0 0 4px; }
+/* Feedback: point to the spot. The panel steps aside while you point. */
+.fb-where { display: flex; flex-direction: column; gap: 8px; }
+.fb-where #fb-point { align-self: flex-start; }
+.modal-back.fb-pointing { pointer-events: none; }
+.modal-back.fb-pointing .modal { opacity: 0; transform: translateX(24px); transition: opacity .15s, transform .15s; }
+.fb-tip { position: fixed; z-index: 90; top: 14px; left: 50%; transform: translateX(-50%); background: var(--plum-night); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; box-shadow: 0 8px 24px rgb(38 27 42 / .25); pointer-events: none; }
+.fb-ring.fb-hover { box-shadow: 0 0 0 3px var(--pink), 0 0 0 5px var(--plum-night); transition: none; z-index: 89; }

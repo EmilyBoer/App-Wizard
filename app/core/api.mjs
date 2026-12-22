@@ -16,7 +16,7 @@ import { recordEvent, learnFromNo, learnFromYes, learnFromEdit, writingEdits, me
 import { addToTracker, setStatus, findDuplicate, dueFollowUps, toCsv, STATUSES, STATUS_LABEL } from './tracker.mjs';
 import { resumeHtml, letterHtml, ownResumeHtml, fillTemplate, templateData, fileName, resumeText, letterText, matchFont, FONTS, TEMPLATES, PRESETS, SECTIONS, ACCENTS, PALETTES, normalizeDesign, DESIGN_KEYS, cutOnce, expectedText, readableCheck, maxPages, pageSize } from './docs.mjs';
 import { jobsFromAlertEmail, parseIcs, researchCompany } from './intake.mjs';
-import { ARTICLES, searchHelp } from './help.mjs';
+import { ARTICLES, searchHelp, plain as plainHelp } from './help.mjs';
 import { identifyWebsite, fetchAll, checkJobLink, readSource, parseJobUrl, makeJob } from '../../engine/src/index.mjs';
 
 export const SETUP_STEPS = ['Your account', 'Your materials', 'Your experience', 'Your voice', 'Resume design', 'What you want', 'Job sites', 'Standard answers', 'Rate 10 real jobs', 'All set'];
@@ -1091,7 +1091,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const s = store();
       s.update('chat', (c) => { c.messages.push({ id: id('c_'), role: 'user', text, at: now().toISOString(), jobId: jobId || null }); });
       const msgs = s.get('chat').messages.filter((m) => (jobId ? m.jobId === jobId : !m.jobId));
-      const help = searchHelp(text).filter((a) => a.score >= 4).slice(0, 2).map((a) => ARTICLES.find((x) => x.id === a.id));
+      const help = searchHelp(text).filter((a) => a.score >= 4).slice(0, 2).map((a) => ARTICLES.find((x) => x.id === a.id)).map((a) => a && { ...a, body: plainHelp(a.body) });
       const job = jobId ? jobById(jobId) : null;
       const out = await ai.chat(claude(), { messages: msgs, profile: s.get('profile'), want: s.get('want'), job, rules: s.get('learning').rules, help });
       const reply = { id: id('c_'), role: 'assistant', text: out.reply || '…', proposals: (out.proposals || []).map((p) => ({ ...p, id: id('p_'), status: 'open' })), at: now().toISOString(), jobId: jobId || null, helpLinks: help.filter(Boolean).map((a) => ({ id: a.id, title: a.title })) };

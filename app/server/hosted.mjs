@@ -26,6 +26,7 @@
 //
 // Pages: / is the sales page (renderer/site/), /app/ is Margo itself.
 
+import { helpPage } from '../core/help.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -148,6 +149,8 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
       }
 
       // / is the sales page; /app/ is Margo.
+      // Public help page (December 22): every question with FAQ markup, so people searching them find us.
+      if (url.pathname === '/help' || url.pathname === '/help/') { res.writeHead(200, { ...headers, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }); return res.end(helpPage({ origin: process.env.MARGO_PUBLIC_URL || '' })); }
       if (url.pathname === '/app') { res.writeHead(301, { ...headers, location: '/app/' }); return res.end(); }
       let file;
       if (url.pathname.startsWith('/app/')) file = staticFile(ROOT, url.pathname.slice(4), 'index.html');

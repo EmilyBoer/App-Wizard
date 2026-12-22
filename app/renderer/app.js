@@ -63,7 +63,7 @@ function openFeedback() {
   const opt = (v, l) => `<option value="${v}">${esc(l)}</option>`;
   modal(`<h2>Tell us what’s up</h2><p class="muted small">You’re on <b>${esc(pageName)}</b>. Pick the spot and we’ll show you where it is, or keep it general. Talking is fine.</p>
 <div class="row" role="group" aria-label="What kind">${[['problem', 'Something’s wrong'], ['idea', 'An idea'], ['love', 'Something I love']].map(([k, l], i) => chip(l, i === 0, `data-kind="${k}"`)).join('')}</div>
-<label class="field">Where?<select id="fb-sec">${opt('general', `In general, not one spot`)}${parts.map((p, i) => opt(i, p.label)).join('')}</select></label>
+<div class="fb-where"><label class="field">Where?<select id="fb-sec">${opt('general', `In general, not one spot`)}${parts.map((p, i) => opt(i, p.label)).join('')}<option value="picked" hidden></option></select></label><button type="button" class="btn small secondary" id="fb-point">Point to it on the page</button></div>
 <label class="field" id="fb-subwrap" hidden>Which bit?<select id="fb-sub"></select></label>
 <label class="field">What happened?<textarea id="fb-text" style="min-height:120px" placeholder="What you did, what you expected, and what happened instead."></textarea></label>
 <div class="row fb-foot"><button class="btn primary" id="fb-send">Send it</button><span id="fb-speak"></span><button class="btn" data-close>Cancel</button></div>`, { side: true, onClose: () => spot(null), onMount: (m, close) => {
@@ -78,9 +78,19 @@ function openFeedback() {
       spot(p ? p.el : null);
     };
     sub.onchange = () => { const p = parts[sec.value]; spot(sub.value === 'all' ? p.el : p.kids[sub.value].el); };
+    // Point to it (Emily, December 22: "make sure they can pinpoint the spot"): the panel steps aside,
+    // the spot under the pointer lights up, and a click or tap picks it.
+    let picked = null;
+    m.querySelector('#fb-point').onclick = () => pointAt(m.closest('.modal-back'), (pick) => {
+      if (!pick) return;
+      picked = pick;
+      const o = sec.querySelector('option[value="picked"]'); o.hidden = false; o.textContent = `Your pick: ${pick.label}`;
+      sec.value = 'picked'; subWrap.hidden = true;
+      spot(pick.el);
+    });
     m.querySelector('#fb-send').onclick = async () => {
       const p = parts[sec.value];
-      const section = !p ? 'In general' : sub.value && sub.value !== 'all' ? `${p.label} › ${p.kids[sub.value].label}` : p.label;
+      const section = sec.value === 'picked' && picked ? picked.label : !p ? 'In general' : sub.value && sub.value !== 'all' ? `${p.label} › ${p.kids[sub.value].label}` : p.label;
       try {
         await call('feedback.send', { page: pageName, section, kind: m.querySelector('[data-kind][aria-pressed="true"]')?.dataset.kind, text: m.querySelector('#fb-text').value });
         close(); toast('Thank you. We read every one.');
@@ -128,6 +138,40 @@ function pageParts(screen) {
     parts.push({ label, el, kids });
   });
   return parts.slice(0, 20);
+}
+
+// Pick a spot by pointing at it. Returns { el, label } (label like "Your journey › The “Not a match” button") or null on Esc.
+function pointAt(back, done) {
+  const screen = document.getElementById('screen') || document.body;
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const pickable = (t) => t.closest('button, a, select, input, textarea, label, h1, h2, h3, h4, th, td, li, .tag, .pill, .mini, .card, .lane, .choice, .vault-line, .dz-thumb, .app-card, .fit-cell, .doc-row, section') || t;
+  const name = (el) => {
+    const titled = el.querySelector(':scope .t, :scope h3, :scope b, :scope strong');
+    const isCard = Boolean(titled) && el.matches('a, .mini, .card, .app-card, .job, li, tr');
+    const first = clean(el.getAttribute('aria-label') || (isCard ? titled.textContent : [...el.childNodes].map((n) => n.textContent.trim()).filter(Boolean)[0] || el.textContent)).slice(0, 60);
+    const kind = isCard ? 'card' : el.matches('button, a.btn') ? 'button' : el.matches('a') ? 'link' : el.matches('input, textarea, select') ? 'field' : el.matches('.mini, .card, .app-card') ? 'card' : el.matches('.lane') ? 'lane' : el.matches('h1, h2, h3, h4') ? 'heading' : '';
+    const label = el.matches('input, textarea, select') ? clean(el.closest('label')?.childNodes[0]?.textContent || el.placeholder || el.getAttribute('aria-label')) : first;
+    let head = null;
+    for (const h of screen.querySelectorAll('h1, h2')) if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING || h.contains(el)) head = h;
+    const where = head && !head.contains(el) ? `${clean(head.textContent).slice(0, 50)} › ` : '';
+    return `${where}${kind ? `The “${label}” ${kind}` : `“${label}”`}`;
+  };
+  const tip = document.createElement('div');
+  tip.className = 'fb-tip'; tip.innerHTML = 'Click or tap the spot. <b>Esc</b> to cancel.';
+  document.body.append(tip);
+  back.classList.add('fb-pointing');
+  let hover = null;
+  const ring = document.createElement('div'); ring.className = 'fb-ring fb-hover'; document.body.append(ring);
+  const show = (el) => { hover = el; const r = el.getBoundingClientRect(); Object.assign(ring.style, { top: `${r.top - 4}px`, left: `${r.left - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` }); };
+  const move = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); if (t && !t.closest('.fb-tip') && screen.contains(t)) show(pickable(t)); };
+  const finish = (pick) => {
+    document.removeEventListener('pointermove', move, true); document.removeEventListener('click', click, true); document.removeEventListener('keydown', key, true);
+    tip.remove(); ring.remove(); back.classList.remove('fb-pointing');
+    done(pick);
+  };
+  const click = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || !screen.contains(t)) return; e.preventDefault(); e.stopPropagation(); const el = pickable(t); finish({ el, label: name(el) }); };
+  const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); } };
+  setTimeout(() => { document.addEventListener('pointermove', move, true); document.addEventListener('click', click, true); document.addEventListener('keydown', key, true); }, 0);
 }
 
 // A soft pink ring around the spot someone picked, scrolled into view beside the panel.

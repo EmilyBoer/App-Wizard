@@ -10,7 +10,7 @@ export async function render(root, [id], app) {
   const q = root.querySelector('#q'), res = root.querySelector('#res');
   const search = async (openId) => {
     const r = await call('help.search', { q: q.value });
-    res.innerHTML = r.length ? r.map((a) => `<details id="help-${esc(a.id)}" ${a.id === openId ? 'open' : ''}><summary>${esc(a.title)}</summary><div class="help-body">${linkify(esc(a.body))}</div></details>`).join('') : '<p class="muted">No answers match. Try other words, or ask Margo.</p>';
+    res.innerHTML = r.length ? r.map((a) => `<details id="help-${esc(a.id)}" ${a.id === openId ? 'open' : ''}><summary>${esc(a.title)}</summary><div class="help-body">${answer(a.body)}</div></details>`).join('') : '<p class="muted">No answers match. Try other words, or ask Margo.</p>';
   };
   q.oninput = () => search();
   on(root, { ask: () => app.openChat() });
@@ -19,3 +19,9 @@ export async function render(root, [id], app) {
   else q.focus();
 }
 const linkify = (s) => s.replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https:\/\//, '')}</a>`).replace(/(Profile, Settings|Setup, Job sites|Setup, Your materials|Profile, What we’ve learned|Profile, Resume design)/g, (m) => `<a href="#${{ 'Profile, Settings': '/claude', 'Setup, Job sites': '/setup/7', 'Setup, Your materials': '/setup/2', 'Profile, What we’ve learned': '/profile/learned', 'Profile, Resume design': '/profile/design' }[m]}">${m}</a>`);
+
+// Paragraphs, numbered steps and [words](#/route) links into the app (December 22: every answer links to the place it talks about).
+function answer(body) {
+  const link = (t) => linkify(esc(t)).replace(/\[([^\]]+)\]\((#\/[^)]*)\)/g, '<a href="$2">$1</a>');
+  return String(body).split(/\n\n+/).map((p) => { const lines = p.split('\n'); return lines.every((l) => /^\d+\.\s/.test(l)) ? `<ol>${lines.map((l) => `<li>${link(l.replace(/^\d+\.\s/, ''))}</li>`).join('')}</ol>` : `<p>${lines.map(link).join('<br>')}</p>`; }).join('');
+}
