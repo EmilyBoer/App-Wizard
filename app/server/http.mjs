@@ -5,6 +5,10 @@
 //    with the pairing code, so the browser extension can fill forms.
 
 import http from 'node:http';
+import { zipFolder } from './zip.mjs';
+import { fileURLToPath as _ftp } from 'node:url';
+import _path from 'node:path';
+const EXT_DIR = _path.resolve(_path.dirname(_ftp(import.meta.url)), '../extension');
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +27,7 @@ export function startServer(api, { port = 47321, host = '127.0.0.1', full = fals
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, x-app-wizard-token', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
     try {
+      if (url.pathname === '/margo-extension.zip') { res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="margo-extension.zip"', 'cache-control': 'no-cache' }); return res.end(zipFolder(EXT_DIR)); }
       if (url.pathname.startsWith('/ext/')) {
         const method = EXT_METHODS[url.pathname.slice(5)];
         if (url.pathname === '/ext/ping') return send(res, 200, { ok: true, app: 'Margo', loggedIn: Boolean(api.session) }, cors);

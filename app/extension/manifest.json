@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Margo",
-  "version": "0.1.0",
-  "description": "Fill job applications with your Margo profile. You check everything and press submit.",
+  "version": "0.2.0",
+  "description": "Fill job applications with your Margo profile, resume and cover letter. You check everything and press submit.",
   "action": { "default_popup": "popup.html", "default_title": "Margo" },
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "debugger"],
   "host_permissions": ["http://127.0.0.1:47321/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*"],
   "background": { "service_worker": "background.js" },
-  "icons": { "128": "icon.png" }
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon.png" }
 }

@@ -74,7 +74,7 @@ test('people stay signed in after the server restarts (a redeploy)', async () =>
   } finally { await s.close(); }
 });
 
-test('desktop-only actions are refused, and the extension routes are off', async () => {
+test('desktop-only actions are refused; the extension works only with a pairing code', async () => {
   const s = await start(tmpDir());
   try {
     const a = browser(s.port);
@@ -82,8 +82,25 @@ test('desktop-only actions are refused, and the extension routes are off', async
     const r = await a.call('docs.pdfSaved', { id: 'x', file: '/etc/passwd' });
     assert.equal(r.status, 400);
     assert.match(r.error, /desktop app/);
-    const ext = await fetch(`http://127.0.0.1:${s.port}/ext/ping`);
-    assert.equal(ext.status, 404);
+    assert.equal((await a.call('ext.token')).status, 400, 'the bare token is never handed out on the website');
+    const base = `http://127.0.0.1:${s.port}`;
+    const ext = (p, tok, body = {}) => fetch(`${base}/ext/${p}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-wizard-token': tok }, body: JSON.stringify(body) });
+    assert.equal((await (await fetch(`${base}/ext/ping`)).json()).loggedIn, false);
+    assert.equal((await ext('fill', '0'.repeat(32), { url: 'https://example.com' })).status, 403);
+    const pair = await a.call('ext.pairing');
+    const [site, tok] = pair.result.code.split('|');
+    assert.match(site, /^http:\/\/(localhost|127\.0\.0\.1)/);
+    assert.equal(pair.result.token, undefined, 'the code is shown once, as the code');
+    assert.equal((await (await fetch(`${base}/ext/ping`, { headers: { 'x-app-wizard-token': tok } })).json()).loggedIn, true);
+    const fill = await (await ext('fill', tok, { url: 'https://example.com/apply' })).json();
+    assert.equal(fill.fields.fullName, 'Ana');
+    // A new code retires the old one.
+    const fresh = (await a.call('ext.pairing', { reset: true })).result.code.split('|')[1];
+    assert.equal((await ext('fill', tok, { url: 'https://example.com' })).status, 403);
+    assert.equal((await ext('fill', fresh, { url: 'https://example.com' })).status, 200);
+    const zip = await fetch(`${base}/margo-extension.zip`);
+    assert.equal(zip.headers.get('content-type'), 'application/zip');
+    assert.equal(Buffer.from(await zip.arrayBuffer()).readUInt32LE(0), 0x04034b50);
   } finally { await s.close(); }
 });
 

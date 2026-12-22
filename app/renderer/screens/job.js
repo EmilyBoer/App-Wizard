@@ -25,7 +25,7 @@ export async function render(root, [jobId, then], app) {
   <div class="app-cards">
     <div class="app-card">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Tailored resume</b><span class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</span>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
     <div class="app-card">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Cover letter</b><span class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</span>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
-    <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/setup/8">Your saved answers</a></div>
+    <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/answers">Your saved answers</a></div>
   </div>
   <div class="row">
     ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft application</button>`}

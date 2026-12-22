@@ -28,6 +28,10 @@
 
 import { helpPage } from '../core/help.mjs';
 import http from 'node:http';
+import { zipFolder } from './zip.mjs';
+import { fileURLToPath as _ftp } from 'node:url';
+import _path from 'node:path';
+const EXT_DIR = _path.resolve(_path.dirname(_ftp(import.meta.url)), '../extension');
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -45,6 +49,7 @@ const COOKIE = 'margo_sid';
 const SESSION_DAYS = 30;
 const IDLE_MS = 2 * 60 * 60 * 1000; // drop an idle visitor's in-memory state after 2 hours (they stay signed in)
 // Actions that read or write paths on the computer running Margo, or talk to the browser extension.
+const EXT_METHODS = { fill: 'ext.fill', answer: 'ext.answer', submitted: 'ext.submitted' };
 const REFUSED = new Set(['docs.pdfSaved', 'ext.token', 'ext.fill', 'ext.answer', 'ext.submitted', 'dev.skip', 'dev.finishSetup', 'dev.wizard']);
 // Sign-ins get a fresh session id. Limited ones are slowed down after 10 tries in 15 minutes.
 const AUTH = new Set(['auth.login', 'auth.create', 'auth.reset']);
@@ -62,6 +67,16 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
   let actualPort = port;
   const origin = () => (publicUrl || `http://localhost:${actualPort}`).replace(/\/$/, '');
   const mail = mailer || makeMailer({ fetchImpl: safe });
+
+  // Pairing codes for the browser extension: hash of the code -> account id. Written when Margo makes a code.
+  const extFile = path.join(base, 'ext-pairings.json');
+  const extIndex = () => { try { return JSON.parse(fs.readFileSync(extFile, 'utf8')); } catch { return {}; } };
+  const pairExt = (tok, accountId) => { const all = Object.fromEntries(Object.entries(extIndex()).filter(([, a]) => a !== accountId)); all[hash(tok)] = accountId; fs.writeFileSync(extFile, JSON.stringify(all), { mode: 0o600 }); };
+  // A fresh look at the account for every extension request, so it always sees the latest code and answers.
+  const extApi = (accountId) => {
+    const a = createApi({ base, fetchImpl: safe, ...(claudeFactory ? { claudeFactory } : {}), ...(now ? { now } : {}), persistSession: false, hosted: true, appUrl: `${origin()}/app/` });
+    return a.restore(accountId) ? a : null;
+  };
 
   const visitor = (sid) => {
     let v = live.get(sid);
@@ -96,8 +111,24 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
     const headers = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" };
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname === '/margo-extension.zip') { res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="margo-extension.zip"', 'cache-control': 'no-cache' }); return res.end(zipFolder(EXT_DIR)); }
       if (url.pathname === '/healthz') return send(res, 200, { ok: true }, headers);
-      if (url.pathname.startsWith('/ext/')) return send(res, 404, { error: 'The browser extension works with the desktop app only.' }, headers);
+      // The browser extension (December 22: on the website too). It signs in with its pairing code, never a
+      // cookie: the code maps to one account, and only the fill, answer and submitted actions are open to it.
+      if (url.pathname.startsWith('/ext/')) {
+        const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, x-app-wizard-token', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+        if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+        const tok = String(req.headers['x-app-wizard-token'] || '');
+        const accountId = /^[a-f0-9]{32}$/.test(tok) ? extIndex()[hash(tok)] : null;
+        if (url.pathname === '/ext/ping') return send(res, 200, { ok: true, app: 'Margo', loggedIn: Boolean(accountId) }, cors);
+        const method = EXT_METHODS[url.pathname.slice(5)];
+        if (!method) return send(res, 404, { error: 'Unknown' }, cors);
+        if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' }, cors);
+        if (!accountId) return send(res, 403, { error: 'Pair the extension first: in Margo, open Extension and copy your pairing code.' }, cors);
+        const api = extApi(accountId);
+        if (!api || api.store().get('settings').extensionToken !== tok) return send(res, 403, { error: 'That pairing code is out of date. Copy a fresh one from Margo’s Extension page.' }, cors);
+        return send(res, 200, await api.call(method, await body(req)), cors);
+      }
 
       let sid = cookie(req, COOKIE);
       if (!sid || !/^[A-Za-z0-9_-]{43}$/.test(sid)) sid = null;
@@ -142,6 +173,7 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
         let result;
         try { result = await v.api.call(method, args); }
         catch (err) { if (AUTH.has(method)) throw Object.assign(err, { name: 'UserError' }); throw err; }
+        if (method === 'ext.pairing' && v.api.session && result?.token) { pairExt(result.token, v.api.session.account.id); result = { code: result.code, hosted: true }; }
         if ((AUTH.has(method) || method === 'auth.changePassword') && v.api.session) remember(sid, v.api.session);
         else if (method === 'auth.logout') { forget(sid); live.delete(sid); }
         else touch(sid, v);

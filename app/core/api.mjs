@@ -21,19 +21,30 @@ import { identifyWebsite, fetchAll, checkJobLink, readSource, parseJobUrl, makeJ
 
 export const SETUP_STEPS = ['Your account', 'Your materials', 'Your experience', 'Your voice', 'Resume design', 'What you want', 'Job sites', 'Standard answers', 'Rate 10 real jobs', 'All set'];
 
+// Answers application forms ask, kept on their own page (Emily, December 22: "a page to fill in everything
+// else like address, ethnicity and gender, separate from profile"). Grouped as the page shows them.
+// personal: true means we never guess it; blank means we ask each time.
 export const STANDARD_QUESTIONS = [
-  { key: 'authorized', question: 'Are you legally authorized to work in the United States?', type: 'choice', options: ['Yes', 'No'] },
-  { key: 'sponsorship', question: 'Will you now or in the future require visa sponsorship?', type: 'choice', options: ['No', 'Yes'] },
-  { key: 'salary', question: 'What are your salary expectations?', type: 'text', personal: true },
-  { key: 'start', question: 'Estimated earliest start date', type: 'text' },
-  { key: 'relocate', question: 'Are you willing to relocate?', type: 'choice', options: ['No', 'Yes', 'Open to it for the right role'], personal: true },
-  { key: 'leaving', question: 'Why are you leaving (or why did you leave) your current role?', type: 'text', personal: true },
-  { key: 'hear', question: 'How did you hear about this job?', type: 'text' },
-  { key: 'pronouns', question: 'Pronouns (optional)', type: 'text', personal: true },
-  { key: 'gender', question: 'Gender (voluntary self-identification)', type: 'choice', options: ['Decline to self-identify', 'Woman', 'Man', 'Non-binary', 'Prefer to describe'], personal: true },
-  { key: 'race', question: 'Race / ethnicity (voluntary self-identification)', type: 'choice', options: ['Decline to self-identify', 'American Indian or Alaska Native', 'Asian', 'Black or African American', 'Hispanic or Latino', 'Native Hawaiian or Other Pacific Islander', 'White', 'Two or more races'], personal: true },
-  { key: 'veteran', question: 'Veteran status', type: 'choice', options: ['I am not a protected veteran', 'I identify as one or more of the classifications of protected veteran', 'I don’t wish to answer'], personal: true },
-  { key: 'disability', question: 'Disability status', type: 'choice', options: ['No, I do not have a disability', 'Yes, I have a disability (or previously had a disability)', 'I don’t wish to answer'], personal: true },
+  { key: 'street', question: 'Street address', type: 'text', group: 'Your address', personal: true },
+  { key: 'street2', question: 'Apartment, suite or unit (optional)', type: 'text', group: 'Your address', personal: true },
+  { key: 'city', question: 'City', type: 'text', group: 'Your address' },
+  { key: 'state', question: 'State or province', type: 'text', group: 'Your address' },
+  { key: 'zip', question: 'ZIP or postal code', type: 'text', group: 'Your address', personal: true },
+  { key: 'country', question: 'Country', type: 'text', group: 'Your address' },
+  { key: 'authorized', question: 'Are you legally authorized to work in the United States?', type: 'choice', options: ['Yes', 'No'], group: 'Work eligibility' },
+  { key: 'sponsorship', question: 'Will you now or in the future require visa sponsorship?', type: 'choice', options: ['No', 'Yes'], group: 'Work eligibility' },
+  { key: 'over18', question: 'Are you 18 or older?', type: 'choice', options: ['Yes', 'No'], group: 'Work eligibility' },
+  { key: 'start', question: 'Estimated earliest start date', type: 'text', group: 'Work eligibility' },
+  { key: 'relocate', question: 'Are you willing to relocate?', type: 'choice', options: ['No', 'Yes', 'Open to it for the right role'], personal: true, group: 'Work eligibility' },
+  { key: 'salary', question: 'What are your salary expectations?', type: 'text', personal: true, group: 'Pay and the move' },
+  { key: 'leaving', question: 'Why are you leaving (or why did you leave) your current role?', type: 'text', personal: true, group: 'Pay and the move' },
+  { key: 'hear', question: 'How did you hear about this job?', type: 'text', group: 'Pay and the move' },
+  { key: 'pronouns', question: 'Pronouns (optional)', type: 'text', personal: true, group: 'Voluntary self-identification' },
+  { key: 'gender', question: 'Gender (voluntary self-identification)', type: 'choice', options: ['Decline to self-identify', 'Woman', 'Man', 'Non-binary', 'Prefer to describe'], personal: true, group: 'Voluntary self-identification' },
+  { key: 'hispanic', question: 'Are you Hispanic or Latino?', type: 'choice', options: ['Decline to self-identify', 'Yes', 'No'], personal: true, group: 'Voluntary self-identification' },
+  { key: 'race', question: 'Race / ethnicity (voluntary self-identification)', type: 'choice', options: ['Decline to self-identify', 'American Indian or Alaska Native', 'Asian', 'Black or African American', 'Hispanic or Latino', 'Native Hawaiian or Other Pacific Islander', 'White', 'Two or more races'], personal: true, group: 'Voluntary self-identification' },
+  { key: 'veteran', question: 'Veteran status', type: 'choice', options: ['I am not a protected veteran', 'I identify as one or more of the classifications of protected veteran', 'I don’t wish to answer'], personal: true, group: 'Voluntary self-identification' },
+  { key: 'disability', question: 'Disability status', type: 'choice', options: ['No, I do not have a disability', 'Yes, I have a disability (or previously had a disability)', 'I don’t wish to answer'], personal: true, group: 'Voluntary self-identification' },
 ];
 
 // persistSession: the desktop app remembers who's logged in between launches (session.json).
@@ -1163,8 +1174,16 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
 
     // ----- browser extension -----
     'ext.token': ({ reset } = {}) => { let tok; store().update('settings', (s) => { if (!s.extensionToken || reset) s.extensionToken = crypto.randomBytes(16).toString('hex'); tok = s.extensionToken; }); return tok; },
+    // The pairing code the extension needs. On the website it carries the site's address too, so the
+    // extension knows where to send requests: "https://site|token". On the desktop app it's just the token.
+    'ext.pairing': ({ reset } = {}) => {
+      const token = methods['ext.token']({ reset });
+      const site = hosted && appUrl ? new URL(appUrl).origin : '';
+      return { code: site ? `${site}|${token}` : token, token, hosted };
+    },
     'ext.fill': ({ url }) => {
       const s = store(); const p = s.get('profile'); const answers = methods['answers.get']();
+      const ans = (k) => answers.find((a) => a.key === k)?.answer || '';
       const [first, ...rest] = String(p.contact?.name || '').split(/\s+/);
       const t = s.get('tracker');
       const host = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
@@ -1174,11 +1193,12 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const letter = entry?.letterDocId ? docs.find((d) => d.id === entry.letterDocId) : null;
       const current = p.roles[0];
       return {
-        fields: { firstName: first || '', lastName: rest.join(' '), fullName: p.contact?.name || '', email: p.contact?.email || '', phone: p.contact?.phone || '', location: p.contact?.location || '', linkedin: p.contact?.linkedin || '', website: p.contact?.website || '', currentCompany: current?.company || '', currentTitle: current?.title || '' },
+        fields: { street: ans('street'), street2: ans('street2'), city: ans('city'), state: ans('state'), zip: ans('zip'), country: ans('country'), firstName: first || '', lastName: rest.join(' '), fullName: p.contact?.name || '', email: p.contact?.email || '', phone: p.contact?.phone || '', location: p.contact?.location || '', linkedin: p.contact?.linkedin || '', website: p.contact?.website || '', currentCompany: current?.company || '', currentTitle: current?.title || '' },
         answers: answers.filter((a) => a.answer).map((a) => ({ key: a.key, question: a.question, answer: a.answer })),
         job: entry ? { company: entry.company, title: entry.title, trackerId: entry.id } : null,
-        resume: resume ? { file: resume.file + '.pdf', pdfBase64: readIfExists(resume.pdfPath), text: resumeText(resume.data) } : null,
-        letter: letter ? { file: letter.file + '.pdf', pdfBase64: readIfExists(letter.pdfPath), text: letterText(letter.data) } : null,
+        // A saved PDF when the desktop app made one; otherwise the page itself, which the extension turns into a PDF.
+        resume: resume ? { file: resume.file + '.pdf', pdfBase64: readIfExists(resume.pdfPath), html: readIfExists(resume.pdfPath) ? '' : renderDoc(resume), text: resumeText(resume.data) } : null,
+        letter: letter ? { file: letter.file + '.pdf', pdfBase64: readIfExists(letter.pdfPath), html: readIfExists(letter.pdfPath) ? '' : renderDoc(letter), text: letterText(letter.data) } : null,
       };
     },
     'ext.answer': async ({ question, url }) => {

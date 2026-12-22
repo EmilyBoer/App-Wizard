@@ -13,7 +13,13 @@
     [/^(full )?name$|^your name|^legal name/, 'fullName'],
     [/e-?mail/, 'email'],
     [/phone|mobile|cell/, 'phone'],
-    [/^(current )?location|^city|where are you (located|based)|^address/, 'location'],
+    [/address line 2|apartment|suite|^apt|unit number/, 'street2'],
+    [/^(street )?address( line 1)?$|^street|address line 1|mailing address|home address/, 'street'],
+    [/^city|town/, 'city'],
+    [/^state|province|region/, 'state'],
+    [/zip|postal/, 'zip'],
+    [/^country/, 'country'],
+    [/^(current )?location|where are you (located|based)/, 'location'],
     [/linkedin/, 'linkedin'],
     [/website|portfolio|personal site|^url|github/, 'website'],
     [/current (company|employer)|^company$|most recent employer/, 'currentCompany'],
@@ -62,7 +68,7 @@
   function savedAnswer(label, answers) {
     let best = null, score = 0;
     for (const a of answers) { const s = similar(label, a.question); if (s > score) { score = s; best = a; } }
-    const KEYS = { authorized: /authori[sz]ed|legally (able|eligible)|eligible to work/, sponsorship: /sponsor/, veteran: /veteran/, disability: /disabilit/, gender: /gender|sex\b/, race: /race|ethnic/, salary: /salary|compensation|pay expectation/, start: /start date|when can you start|notice period/, relocate: /relocat/, hear: /hear about|how did you find/, pronouns: /pronoun/, leaving: /why are you leaving|reason for leaving/ };
+    const KEYS = { hispanic: /hispanic|latin[oa]/, over18: /18 years|over 18|at least 18|age of 18/, authorized: /authori[sz]ed|legally (able|eligible)|eligible to work/, sponsorship: /sponsor/, veteran: /veteran/, disability: /disabilit/, gender: /gender|sex\b/, race: /race|ethnic/, salary: /salary|compensation|pay expectation/, start: /start date|when can you start|notice period/, relocate: /relocat/, hear: /hear about|how did you find/, pronouns: /pronoun/, leaving: /why are you leaving|reason for leaving/ };
     for (const [k, re] of Object.entries(KEYS)) if (re.test(label)) { const a = answers.find((x) => x.key === k); if (a) return a; }
     return score >= 0.6 ? best : null;
   }
@@ -78,18 +84,20 @@
   async function run(panel) {
     panel.status('Asking Margo…');
     const r = await send({ type: 'fill', url: location.href });
-    if (!r?.ok) return panel.status(r?.error || 'Margo didn’t answer. Is it open?', true);
+    if (!r?.ok) return panel.status(r?.error || 'Margo didn’t answer. Check your pairing code in the Margo button.', true);
     const { fields, answers, job, resume, letter } = r.data;
     const filled = [], needs = [];
     const els = [...document.querySelectorAll('input, textarea, select')].filter((el) => !el.disabled && el.type !== 'hidden' && el.offsetParent !== null || el.type === 'file');
     const radiosDone = new Set();
     for (const el of els) {
       const label = labelFor(el);
-      if (!label) continue;
+      if (!label && el.type !== 'file') continue;
       if (el.type === 'file') {
-        if (/resume|cv/.test(label) && resume?.pdfBase64) { await attachFile(el, resume.pdfBase64, resume.file); filled.push('Resume'); }
-        else if (/cover/.test(label) && letter?.pdfBase64) { await attachFile(el, letter.pdfBase64, letter.file); filled.push('Cover letter'); }
-        else if (/resume|cv|cover/.test(label)) needs.push({ label, note: 'Attach your file: download the PDF from Margo first.' });
+        const what = `${label} ${norm(el.id)} ${norm(el.name)}`;
+        const isLetter = /cover/.test(what), isResume = !isLetter && /resume|cv\b|curriculum/.test(what);
+        const doc = isLetter ? letter : isResume ? resume : null;
+        if (doc?.pdfBase64) { await attachFile(el, doc.pdfBase64, doc.file); filled.push(isLetter ? 'Cover letter (attached)' : 'Resume (attached)'); }
+        else if (isResume || isLetter) needs.push({ label: isLetter ? 'Cover letter' : 'Resume', note: doc?.pdfError ? 'We couldn’t make the PDF here. Download it from Margo and attach it.' : !doc ? 'No Margo application for this job yet. Make one first, or attach a file.' : 'Download the PDF from Margo and attach it.' });
         continue;
       }
       if (el.type === 'radio' || el.type === 'checkbox') {
@@ -115,7 +123,7 @@
       }
       if (/cover letter/.test(label) && el.tagName === 'TEXTAREA' && letter?.text) { setValue(el, letter.text); filled.push('Cover letter'); continue; }
       if (el.tagName === 'SELECT' && el.value) continue;
-      if (el.tagName === 'TEXTAREA' || el.required || el.getAttribute('aria-required') === 'true') { needs.push({ label, el }); el.style.outline = '2px solid #D2461C'; }
+      if (el.tagName === 'TEXTAREA' || el.required || el.getAttribute('aria-required') === 'true') { needs.push({ label, el }); el.style.outline = '2px solid #D2617E'; }
     }
     panel.result({ filled, needs, job });
   }
@@ -125,14 +133,15 @@
   host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647';
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>
-  .p{font:14px/1.4 system-ui,sans-serif;color:#14213D;background:#fff;border:2px solid #14213D;box-shadow:3px 3px 0 #14213D;border-radius:16px;width:340px;max-height:70vh;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+  .p{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#261B2A;background:#fff;border:1px solid #CBB8CC;box-shadow:0 12px 32px rgba(38,27,42,.18);border-radius:18px;width:340px;max-height:70vh;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
   h2{font-size:16px;margin:0;display:flex;gap:6px;align-items:center;justify-content:space-between}
-  button{font:inherit;font-weight:600;padding:6px 10px;border-radius:10px;border:1px solid #14213D;background:#fff;color:#14213D;cursor:pointer}
-  button.pr{background:#D2461C;color:#fff;border:2px solid #14213D;font-weight:700}
-  .s{color:#56607A;font-size:13px}.bad{color:#C23B3B}.ok{color:#0E7A4D}
+  button{font:inherit;font-weight:600;padding:7px 14px;border-radius:999px;border:1px solid #261B2A;background:#fff;color:#261B2A;cursor:pointer}
+  button.pr{background:#261B2A;color:#fff;border:0}
+  button[data-x]{border:0;padding:2px 6px;font-size:18px}
+  .s{color:#5c4d60;font-size:13px}.bad{color:#9b2c4a}.ok{color:#2f6b3b}
   ul{margin:0;padding-left:18px} li{margin:2px 0}
-  .need{background:#FFE8DF;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
-  </style><div class="p" role="dialog" aria-label="Margo"><h2><span>✦ Margo</span><button data-x aria-label="Close">×</button></h2><div id="body" class="s">Starting…</div></div>`;
+  .need{background:#F7F2F8;border:1px solid #CBB8CC;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+  </style><div class="p" role="dialog" aria-label="Margo"><h2><span>✦ margo</span><button data-x aria-label="Close">×</button></h2><div id="body" class="s">Starting…</div></div>`;
   document.documentElement.append(host);
   const body = root.getElementById('body');
   root.querySelector('[data-x]').onclick = () => (host.style.display = 'none');
