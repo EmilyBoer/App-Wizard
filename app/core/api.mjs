@@ -844,6 +844,14 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const out = await ai.rewriteBullet(claude(), { text: '', question: `Have you done this: ${want}?`, answer });
       return { text: out.text || answer };
     },
+    // Leave a requirement out of this job's list entirely (Emily, December 22). It stays out of the resume and letter as before.
+    'jobs.leaveGap': ({ id: jid, index }) => {
+      const j = jobById(jid);
+      if (!j.match) throw new UserError('Check the fit first.');
+      j.match.gapAnswers = { ...(j.match.gapAnswers || {}), [index]: 'leave' };
+      saveJob(j);
+      return { ok: true };
+    },
     'jobs.answerGap': async ({ id: jid, index, answer, yes, roleId }) => {
       const j = jobById(jid);
       if (!j.match?.gapQuestions?.[index]) throw new UserError('That question is gone. Check the fit again.');
