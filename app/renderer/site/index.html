@@ -113,6 +113,13 @@ a:hover { color: var(--lime); }
 .steps h3 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .steps p { margin: 0; font-size: 16px; line-height: 1.5; }
 .props { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+.stories[hidden], .hired[hidden] { display: none; }
+.quotes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.quotes li { border-radius: 24px; background: var(--eggshell); color: var(--plum-night); padding: 28px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
+.quotes blockquote { margin: 0; font-size: 20px; line-height: 1.45; }
+.quotes .who { margin: 0; font-size: 15px; }
+.hired { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.hired ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 22px; font-weight: 600; opacity: .9; }
 .props li { border-radius: 24px; background: var(--mist); color: var(--plum-night); padding: 28px; display: flex; flex-direction: column; gap: 10px; }
 .props .ic { width: 44px; height: 44px; border-radius: 50%; background: var(--eggshell); color: var(--plum-night); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; border: 1.5px solid var(--plum-night); }
 .props h3 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
@@ -271,6 +278,27 @@ footer a { color: var(--mist); }
     <li><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 8a4 4 0 1 0 4 4"/><path d="M16 8l-2 2"/></svg></span><h3>Learns as it goes</h3><p>Every yes, no and edit teaches us. The rules we learn are in plain words, and you can turn any of them off.</p></li>
   </ul>
 </section>
+
+<section class="section stories" id="stories" aria-label="People who used Margo" hidden>
+  <p class="eyebrow">From people who used it</p>
+  <ul class="quotes" id="quotes"></ul>
+  <div class="hired" id="hired" hidden><p class="eyebrow">Our people got hired at</p><ul id="hired-list"></ul></div>
+</section>
+<script>
+// Real words from real people only, each with their OK to be quoted (Emily, December 22).
+// No invented quotes, names or companies: the FTC bans fake testimonials, and "Hired at" names
+// a company only where one of our people really was hired. The section stays hidden while empty.
+// Add each one like: { quote: "Their words, exactly.", name: "Dana R.", role: "Content Manager", hiredAt: "Company" }
+const STORIES = [];
+(() => {
+  if (!STORIES.length) return;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  document.getElementById('quotes').innerHTML = STORIES.filter((s) => s.quote).map((s) => `<li><blockquote>“${esc(s.quote)}”</blockquote><p class="who"><b>${esc(s.name)}</b>${s.role ? ` · ${esc(s.role)}` : ''}${s.hiredAt ? ` · hired at ${esc(s.hiredAt)}` : ''}</p></li>`).join('');
+  const hired = [...new Set(STORIES.map((s) => s.hiredAt).filter(Boolean))];
+  if (hired.length) { document.getElementById('hired-list').innerHTML = hired.map((h) => `<li>${esc(h)}</li>`).join(''); document.getElementById('hired').hidden = false; }
+  document.getElementById('stories').hidden = false;
+})();
+</script>
 
 <section class="closer">
   <div>
