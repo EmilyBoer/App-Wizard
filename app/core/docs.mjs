@@ -45,16 +45,21 @@ export const TEMPLATES = Object.fromEntries(Object.entries(PRESETS).map(([k, v])
 export const SECTIONS = { summary: 'Summary', experience: 'Experience', skills: 'Skills', education: 'Education', certifications: 'Certifications' };
 // Two-color palettes: a deep main color (name, section titles) and a highlight (bullets, bars, dots, badges, bubbles).
 export const PALETTES = {
-  'ink-sky': { name: 'Ink and sky', accent: '#1B2A41', accent2: '#4F9BD9' },
-  'navy-coral': { name: 'Navy and coral', accent: '#14213D', accent2: '#EF6F61' },
-  'teal-peach': { name: 'Teal and peach', accent: '#0F4C5C', accent2: '#F29E5C' },
-  'forest-gold': { name: 'Forest and gold', accent: '#1F3B2D', accent2: '#C9A227' },
-  'plum-blush': { name: 'Plum and blush', accent: '#45284F', accent2: '#E39AAE' },
-  'clay-sand': { name: 'Clay and sand', accent: '#9C4A2F', accent2: '#D9B48F' },
-  'olive-linen': { name: 'Olive and linen', accent: '#4B5A2E', accent2: '#C2A86A' },
-  'charcoal-mint': { name: 'Charcoal and mint', accent: '#26282B', accent2: '#4DB38E' },
-  'black-coral': { name: 'Black and coral', accent: '#111111', accent2: '#F0705F' },
-  'charcoal-brass': { name: 'Charcoal and brass', accent: '#26282B', accent2: '#B08D57' },
+  // Simple first: quiet, grown-up colors most people want (Emily, December 22).
+  'black-gray': { name: 'Black and gray', accent: '#111111', accent2: '#8A8A8A', kind: 'simple' },
+  'charcoal-slate': { name: 'Charcoal and slate', accent: '#2B2D31', accent2: '#6B7A8F', kind: 'simple' },
+  'navy-steel': { name: 'Navy and steel', accent: '#1B2A41', accent2: '#7C8DA6', kind: 'simple' },
+  'forest-sage': { name: 'Forest and sage', accent: '#24382E', accent2: '#8FA596', kind: 'simple' },
+  'espresso-taupe': { name: 'Espresso and taupe', accent: '#3B2F2A', accent2: '#A8978A', kind: 'simple' },
+  'plum-mauve': { name: 'Plum and mauve', accent: '#3A2440', accent2: '#A58BA9', kind: 'simple' },
+  'charcoal-brass': { name: 'Charcoal and brass', accent: '#26282B', accent2: '#B08D57', kind: 'simple' },
+  // A few with more color, kept for people who want them.
+  'ink-sky': { name: 'Ink and sky', accent: '#1B2A41', accent2: '#4F9BD9', kind: 'color' },
+  'teal-peach': { name: 'Teal and peach', accent: '#0F4C5C', accent2: '#F29E5C', kind: 'color' },
+  'plum-blush': { name: 'Plum and blush', accent: '#45284F', accent2: '#E39AAE', kind: 'color' },
+  'black-coral': { name: 'Black and coral', accent: '#111111', accent2: '#F0705F', kind: 'color' },
+  'clay-sand': { name: 'Clay and sand', accent: '#9C4A2F', accent2: '#D9B48F', kind: 'color' },
+  'olive-linen': { name: 'Olive and linen', accent: '#4B5A2E', accent2: '#C2A86A', kind: 'color' },
 };
 export const ACCENTS = ['#23395B', '#1E1E1E', '#1D3557', '#1F6F6B', '#4A6B5C', '#24413B', '#9C4A2F', '#6B4E8C'];
 // Space between sections, jobs and bullets (points), the gap under a section title, and line height.

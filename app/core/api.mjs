@@ -383,7 +383,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     // ----- design -----
     'design.get': () => ({ ...normalizeDesign(store().get('design')), raw: (({ own, customFonts, canva, ...r }) => r)(store().get('design')), ownBuilt: Boolean(store().get('design').own?.template), ownFrom: store().get('design').own?.from?.name || null, fonts_available: FONTS, templates: TEMPLATES, presets: PRESETS, sections: SECTIONS, accents: ACCENTS, palettes: PALETTES, keys: DESIGN_KEYS, years: yearsOfExperience(store().get('profile')) }),
     'design.save': (patch) => store().update('design', (d) => {
-      for (const k of ['template', 'paper', 'length', 'yearsBack', 'mode', ...DESIGN_KEYS]) if (k in patch) d[k] = patch[k];
+      for (const k of ['template', 'paper', 'length', 'yearsBack', 'mode', ...DESIGN_KEYS]) if (k in patch) { if (patch[k] === null) delete d[k]; else d[k] = patch[k]; } // null means back to the template's own value
       if (patch.fonts) d.fonts = { ...(d.fonts || {}), ...patch.fonts };
     }),
     // Pick a template: take all its settings, keep page size, length, history and uploaded fonts.

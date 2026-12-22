@@ -46,12 +46,11 @@ export async function renderDesigner(el, { dark = false } = {}) {
     panel.innerHTML = `
 ${group('tpl', 'Template', `<div class="dz-thumbs">${d.ownBuilt ? `<button type="button" class="dz-thumb ${own ? 'on' : ''}" data-own aria-pressed="${own}"><div class="dz-mini"><iframe tabindex="-1" title="" scrolling="no" data-thumb="own"></iframe></div><b>Your own design</b></button>` : ''}${Object.entries(d.presets).map(([k, p]) => `<button type="button" class="dz-thumb ${!own && d.template === k ? 'on' : ''}" data-preset="${k}" aria-pressed="${!own && d.template === k}"><div class="dz-mini"><img src="assets/templates/${k}.webp" alt="" loading="lazy"></div><b>${esc(p.label)}</b></button>`).join('')}</div>
 ${d.ownBuilt ? '' : '<button type="button" class="btn small secondary" data-keepown style="align-self:flex-start">Keep my own resume’s design</button><span class="tiny muted">We rebuild the look of a resume you already have (a PDF, Word file, Canva export or screenshot), fonts and all.</span>'}`, isOpen('tpl', true))}
-${group('summary', 'Summary', `<label class="field small">The short paragraph at the top of your resume<textarea id="dz-summary" rows="5" placeholder="Two or three sentences about the work you do.">${esc(summary)}</textarea></label>
-<span class="tiny muted" id="dz-sumnote">${summary ? 'Your starting point. We rewrite it for every job, so each resume leads with what that job cares about. Edit it any way you like.' : 'Write your own, or let us write one from your experience. We rewrite it for every job.'}</span>
-${hasKey ? `<button type="button" class="btn small secondary" data-rewrite data-busy="Writing…" style="align-self:flex-start">Write a new one from my experience</button>` : ''}`, isOpen('summary', true))}
+${group('summary', 'Summary', `<label class="radio dz-include"><input type="checkbox" data-show="summary" ${d.hidden.includes('summary') ? '' : 'checked'}>Include a summary at the top</label>
+<span class="tiny muted">We write it for each job when you apply, so it leads with what that job cares about.</span>`, isOpen('summary', true))}
 ${own ? group('own', 'Your own design', `<div id="dz-ownfonts" class="stack"></div><div class="row"><button type="button" class="btn small secondary" data-compare>Compare with my original</button><button type="button" class="btn small" data-keepown>Rebuild from a different file</button></div><span class="tiny muted">To change colors, spacing or layout, pick a template instead. Your own design stays here.</span>`, true) : ''}
 ${own ? '' : group('layout', 'Layout', `${seg('layout', d.layout, [['single', 'One column', icon('single')], ['sidebar-left', 'Sidebar left', icon('sidebar-left')], ['sidebar-right', 'Sidebar right', icon('sidebar-right')]])}
-${sidebarOn ? `<b class="small">In the sidebar</b><div class="row">${['skills', 'education', 'certifications', 'summary'].map((k) => `<label class="radio"><input type="checkbox" data-side="${k}" ${d.sidebar.includes(k) ? 'checked' : ''}>${esc(d.sections[k])}</label>`).join('')}</div><b class="small">Sidebar color</b>${seg('sidebarTint', d.sidebarTint, [['none', 'None'], ['light', 'Light tint'], ['dark', 'Dark, white text']])}` : ''}`, isOpen('layout', true))}
+${sidebarOn ? `<b class="small">In the sidebar</b><div class="row">${['skills', 'education', 'certifications', 'summary'].map((k) => `<label class="radio"><input type="checkbox" data-side="${k}" ${d.sidebar.includes(k) ? 'checked' : ''}>${esc(d.sections[k])}</label>`).join('')}</div>` : ''}`, isOpen('layout', true))}
 ${(() => {
       const inSide = (k) => sidebarOn && d.sidebar.includes(k);
       const lists = sidebarOn ? [['Main column', d.order.filter((k) => !inSide(k))], ['Sidebar', d.order.filter(inSide)]] : [['', d.order]];
@@ -67,10 +66,12 @@ ${d.header === 'split' ? '' : `<b class="small">Contact line</b>${seg('contact',
 ${['left', 'center'].includes(d.header) ? `<b class="small">Under the name</b>${seg('headerRule', d.headerRule, [['none', 'Nothing'], ['hairline', 'Thin line'], ['accent', 'Short color bar']])}` : ''}`}
 <label class="radio" style="align-self:flex-start"><input type="checkbox" data-icons ${d.icons ? 'checked' : ''}>Small icons next to contact details</label>
 <b class="small">Section titles</b>${seg('titles', d.titles, [['rule', 'Underline'], ['caps', 'Capitals'], ['short', 'Short line'], ['tint', 'Color band'], ['bar', 'Side bar'], ['plain', 'Large'], ['center', 'Centered'], ['gutter', 'In the margin']])}`, isOpen('look', true))}
-${own ? '' : group('color', 'Color', `<b class="small">Palette</b><div class="dz-pals">${Object.entries(d.palettes).map(([k, p]) => { const on = d.accent.toLowerCase() === p.accent.toLowerCase() && String(d.accent2).toLowerCase() === p.accent2.toLowerCase(); return `<button type="button" class="dz-pal ${on ? 'on' : ''}" data-pal='${JSON.stringify({ accent: p.accent, accent2: p.accent2 })}' aria-pressed="${on}" title="${esc(p.name)}"><span style="background:${p.accent}"></span><span style="background:${p.accent2}"></span><b class="tiny">${esc(p.name)}</b></button>`; }).join('')}</div>
+${own ? '' : group('color', 'Color', `${[['simple', 'Simple'], ['color', 'More color']].map(([kind, title]) => `<b class="small">${title}</b><div class="dz-pals">${Object.entries(d.palettes).filter(([, p]) => (p.kind || 'color') === kind).map(([k, p]) => { const on = d.accent.toLowerCase() === p.accent.toLowerCase() && String(d.accent2).toLowerCase() === p.accent2.toLowerCase(); return `<button type="button" class="dz-pal ${on ? 'on' : ''}" data-pal='${JSON.stringify({ accent: p.accent, accent2: p.accent2 })}' aria-pressed="${on}" title="${esc(p.name)}"><span style="background:${p.accent}"></span><span style="background:${p.accent2}"></span><b class="tiny">${esc(p.name)}</b></button>`; }).join('')}</div>`).join('')}
 <div class="row"><label class="field small">Main color<input type="color" id="dz-color" value="${esc(d.accent)}"></label><label class="field small">Highlight<input type="color" id="dz-color2" value="${esc(d.accent2)}"></label></div>
 <span class="tiny muted">The main color is for your name and section titles; the highlight is for bullets, bars and badges.</span>
-<b class="small">Paper</b>${seg('pageTint', d.pageTint, [['none', 'White'], ['warm', 'Warm cream'], ['cool', 'Cool gray']])}`, isOpen('color', true))}
+${sidebarOn ? `<b class="small">Sidebar color</b>${seg('sidebarTint', d.sidebarTint, [['none', 'None'], ['light', 'Light tint'], ['dark', 'Dark, white text']])}` : ''}
+<b class="small">Paper</b>${seg('pageTint', d.pageTint, [['none', 'White'], ['warm', 'Warm cream'], ['cool', 'Cool gray']])}
+<button type="button" class="btn link small" data-reset style="align-self:flex-start">Reset to the ${esc(d.presets[d.template]?.label || 'template')} colors</button>`, isOpen('color', true))}
 ${own ? '' : group('fonts', 'Fonts', `<div class="dz-pairs">${FONT_PAIRS.filter(([h, b]) => fonts.includes(h) && fonts.includes(b)).map(([h, b, name]) => `<button type="button" class="dz-pair ${pairOn(h, b) ? 'on' : ''}" data-pair='${JSON.stringify([h, b])}' aria-pressed="${pairOn(h, b)}"><span style="font-family:'${h}',serif;font-weight:700;font-size:17px">${esc(h)}</span><span class="tiny muted" style="font-family:'${b}',sans-serif">${esc(name)} · ${esc(b)}</span></button>`).join('')}</div>
 <div class="row-l"><label class="field">Headings<select data-font="heading">${fonts.map((f) => `<option ${f === d.fonts.heading ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label><label class="field">Body<select data-font="body">${fonts.map((f) => `<option ${f === d.fonts.body ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></label></div>
 <label class="btn small" style="align-self:flex-start">Upload your own font<input type="file" class="sr" id="dz-font" accept=".ttf,.otf,.woff,.woff2"></label><a class="tiny" href="#/help/custom-font">Help: adding a custom font</a>`, isOpen('fonts', false))}
@@ -85,7 +86,7 @@ ${own ? '' : group('details', 'Details', `<b class="small">Dates</b>${seg('dates
 ${group('page', 'Page', `<b class="small">Paper</b>${seg('paper', d.paper || 'letter', [['letter', 'US Letter'], ['a4', 'A4']])}
 <b class="small">Length</b>${seg('length', d.length || 'one', [['one', 'One page'], ['one-half', 'Up to 1½ pages']])}${d.years >= 10 ? `<span class="tiny muted">You have ${d.years} years of experience, so 1½ pages is fine.</span>` : ''}
 <b class="small">How far back</b>${seg('yearsBack', Number(d.yearsBack) || 15, [[10, '10 years'], [15, '15 years'], [50, 'Everything']])}`, isOpen('page', false))}
-${own ? '' : `<button type="button" class="btn small" data-reset style="align-self:flex-start">Reset to the ${esc(d.presets[d.template]?.label || 'template')} defaults</button>`}`;
+`;
     if (own) fontsPanel(panel.querySelector('#dz-ownfonts'), { compact: true, onChange: () => paintPreview() });
     if (thumbs) fillThumbs();
   }
@@ -122,6 +123,8 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
     fitEl.innerHTML = pages <= limit ? `✓ ${limit === 1 ? 'Fits on one page' : 'Within 1½ pages'}` : `<span style="color:var(--attention)">About ${pages.toFixed(1)} pages. Each tailored resume is trimmed to fit.</span>`;
   };
   function fit() {
+    // Template pictures fill their frame at any width (Emily, December 22: your own design looked tiny).
+    el.querySelectorAll('.dz-mini').forEach((m) => { if (m.clientWidth) m.style.setProperty('--mini-scale', String(m.clientWidth / 816)); });
     const stage = el.querySelector('#dz-stage'), scaleBox = el.querySelector('#dz-scale');
     const [pw] = PAGE_PX[d.paper === 'a4' ? 'a4' : 'letter'];
     const pad = stage.clientWidth > 600 ? 40 : 16;
@@ -147,6 +150,7 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
   }
   const ro = new ResizeObserver(() => fit());
   ro.observe(el.querySelector('#dz-stage'));
+  el.querySelector('.dz-thumbs') && ro.observe(el.querySelector('.dz-thumbs'));
   window.addEventListener('resize', fit);
 
   async function save(patch) {
@@ -181,7 +185,7 @@ ${own ? '' : `<button type="button" class="btn small" data-reset style="align-se
       try { summary = await call('profile.writeSummary', { replace: true }); toast('New summary written. Edit it any way you like.'); } catch (ex) { toast(ex.message, true); }
       paintPanel(); paintPreview(); return;
     }
-    if ('reset' in b.dataset) { await call('design.applyPreset', { id: d.template }); d = await call('design.get'); paintPanel(); paintPreview(); toast('Back to the template’s settings.'); }
+    if ('reset' in b.dataset) { await save({ accent: null, accent2: null, pageTint: null, sidebarTint: null }); d = await call('design.get'); paintPanel(); paintPreview(); toast('Back to the template’s colors.'); }
   });
   panel.addEventListener('change', async (e) => {
     const t = e.target;

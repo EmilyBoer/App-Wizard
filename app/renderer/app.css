@@ -1205,3 +1205,10 @@ html .job-main .job-head > div { margin: 0; }
 /* Vault: adding a line is a quiet link until you want it (Emily, December 22). */
 .vault-add-open { align-self: flex-start; }
 .vault-add[hidden], .vault-add-open[hidden] { display: none !important; }
+/* Design page: a touch more room between the templates and the preview, and the same corners on the preview page as on the template pictures. */
+.designer { column-gap: 64px; }
+.dz-stage iframe, .dz-scale iframe { border-radius: 8px; }
+/* A chosen option keeps its dark fill on hover, so its words never vanish (Emily, December 22). */
+.seg button[aria-pressed="true"]:hover, .seg button[aria-pressed="true"]:focus-visible { background: var(--plum); color: #fff; }
+:is(.dz-body, .designer) [aria-pressed="true"]:hover { color: #fff; }
+.dz-thumb[aria-pressed="true"]:hover, .dz-thumb.on:hover { color: inherit; }
