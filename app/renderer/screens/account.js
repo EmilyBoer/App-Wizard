@@ -3,11 +3,13 @@ import { call, esc, act, toast, on } from '../lib.js';
 // Account: email, confirmation, password, LinkedIn. Reached from Account in the top menu.
 export async function render(root, _params, app) {
   const repaint = () => render(root, _params, app);
-    const { account: a } = await call('auth.status');
+    const { account: a, mailReady } = await call('auth.status');
+    // Only talk about confirming when we can actually send the email (truth first, December 22).
+    const askConfirm = !a.verified && mailReady;
     root.innerHTML = `<div class="page" style="max-width:760px"><div class="head"><div><h1>Account</h1><p class="muted">Your sign-in details. Questions? See <a href="#/help/account">Help</a>.</p></div></div>
 <section class="card"><h2>Your account</h2>
-<p>${esc(a.name)} · ${esc(a.email)} ${a.verified ? '<span class="tag new">Confirmed</span>' : '<span class="tag closed">Not confirmed yet</span>'}</p>
-${a.verified ? '' : '<p class="muted small">We sent a link to confirm your email. It lets you reset your password if you forget it.</p><div class="row"><button class="btn secondary" data-act="resend" data-busy="Sending…">Send the link again</button></div><div class="note att hidden" id="devlink"></div>'}
+<p>${esc(a.name)} · ${esc(a.email)} ${a.verified ? '<span class="tag new">Confirmed</span>' : askConfirm ? '<span class="tag closed">Not confirmed yet</span>' : ''}</p>
+${!askConfirm ? '' : '<p class="muted small">We sent a link to confirm your email. It lets you reset your password if you forget it.</p><div class="row"><button class="btn secondary" data-act="resend" data-busy="Sending…">Send the link again</button></div><div class="note att hidden" id="devlink"></div>'}
 ${a.linkedin ? '<p class="small muted">You can also log in with LinkedIn.</p>' : ''}</section>
 <section class="card"><h2>${a.hasPassword ? 'Change your password' : 'Add a password'}</h2>
 ${a.hasPassword ? '' : '<p class="muted small">You sign in with LinkedIn. To add a password, log out and use “Forgot your password?” with this email.</p>'}
