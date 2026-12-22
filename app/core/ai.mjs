@@ -19,6 +19,11 @@ const STYLE = `Writing style: plain, warm, specific. Short sentences. No buzzwor
 
 // ---------- Materials ----------
 
+/** A file named or summed up as their resume is their resume, whatever else is attached. */
+export function looksLikeResume(name = '', summary = '') {
+  return /\b(resume|résumé|cv)\b/i.test(String(name)) || /\byour\b[^.]*\b(resume|résumé|cv)\b/i.test(String(summary));
+}
+
 export async function readMaterial(claude, file) {
   const system = `You sort files someone uploaded to set up their job search. Be quick: look, decide, summarize.
 ${TRUTH}
@@ -29,8 +34,9 @@ Decide what the file is:
 - "portfolio": work samples, case studies, project write-ups
 - "writing": something they wrote (cover letter, email, post) that shows how they write
 - "personality": a personality or strengths test (CliftonStrengths, Myers-Briggs, DISC, Enneagram...)
-- "job_posting": a job description for a role they might want (NOT their experience)
+- "job_posting": ONLY a job description on its own, for a role they might want (NOT their experience)
 - "other"
+If the file has their resume in it, it is "resume", even when a cover letter or a job posting is attached to it.
 Only for "job_posting" or "writing", also copy out the full text faithfully in "text". For every other kind, leave "text" empty: the file itself is read later.
 Shape: {"kind": string, "summary": "one short sentence for the person, e.g. 'Your 2024 resume, 3 roles'", "text": "", "jobPosting": {"title": string, "company": string} | null}`;
   // Text we already have only needs its start to be sorted.
@@ -38,6 +44,7 @@ Shape: {"kind": string, "summary": "one short sentence for the person, e.g. 'You
   let out = await claude.json({ system, content: [block, { type: 'text', text: `File name: ${file.name}` }], maxTokens: 300, fast: true });
   const kinds = ['resume', 'linkedin', 'review', 'portfolio', 'writing', 'personality', 'job_posting', 'other'];
   if (!kinds.includes(out.kind)) out.kind = 'other';
+  if (out.kind === 'job_posting' && looksLikeResume(file.name, out.summary)) out.kind = 'resume'; // a resume with a letter or posting attached is still a resume (Emily, December 22)
   if ((out.kind === 'job_posting' || out.kind === 'writing') && file.text == null) {
     // Need the words for these two: copy them out (only these).
     const full = await claude.json({ system: `Copy out all the text of this file faithfully, keeping line breaks.\nShape: {"text": string}`, content: [fileBlock(file)], maxTokens: 6000, fast: true });

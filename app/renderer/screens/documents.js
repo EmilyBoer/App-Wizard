@@ -25,7 +25,7 @@ ${!docs.length ? '<div class="empty"><b>Nothing yet.</b><span class="muted small
 ${st.profileStale ? '<div class="row"><button class="btn primary" data-act="rebuild" data-busy="Reading your new files…">Update my profile from new files</button></div>' : ''}
 <p class="muted small">Add anything that helps Margo know you better: newer resumes, reviews, work samples, things you’ve written. The more it knows, the better your matches and documents.</p>
 <section class="drop" id="drop" style="padding:20px"><div class="row"><b>Drop files here</b><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><button class="btn" data-act="paste">Paste text</button></div><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
-${st.materials.length ? `<div class="list doc-list"><div class="doc-row doc-head" aria-hidden="true"><span>File</span><span>What it is</span><span></span></div>${st.materials.map((m) => { const [, , note] = KIND[m.kind] || KIND.other; return `<div class="doc-row"><div class="doc-file"><b>${esc(m.name)}</b><span class="small muted">${esc(m.problem || [m.summary, note].filter(Boolean).join('. ').replace(/\.\./g, '.'))}</span></div><div class="doc-kind">${m.problem ? tag('Can’t read', 'alert') : `<select data-kind="${m.id}" aria-label="What ${esc(m.name)} is">${Object.entries(KIND).map(([kk, [ll]]) => `<option value="${kk}" ${kk === m.kind ? 'selected' : ''}>${ll}</option>`).join('')}</select>`}</div><div class="doc-act"><button class="btn small" data-act="rm" data-id="${m.id}">Remove</button></div></div>`; }).join('')}</div>` : ''}
+${st.materials.length ? `<div class="list doc-list"><div class="doc-row doc-head" aria-hidden="true"><span>File</span><span>What it is</span><span></span></div>${st.materials.map((m) => { const [, , note] = KIND[m.kind] || KIND.other; return `<div class="doc-row"><div class="doc-file"><b>${esc(m.name)}</b><span class="small muted">${esc(m.problem || [m.summary, note].filter(Boolean).join('. ').replace(/\.\./g, '.'))}</span></div><div class="doc-kind">${m.problem ? tag('Can’t read', 'alert') : tag((KIND[m.kind] || KIND.other)[0], 'muted')}</div><div class="doc-act"><button class="btn small" data-act="rm" data-id="${m.id}">Remove</button></div></div>`; }).join('')}</div>` : ''}
 </div></details></div>`;
     root.querySelectorAll('details.fold').forEach((d) => d.addEventListener('toggle', () => { try { localStorage.setItem(`jw-fold-${d.dataset.fold}`, d.open ? '1' : '0'); } catch {} }));
     dropZone(root.querySelector('#drop'), root.querySelector('#files'), async (files) => {
@@ -33,7 +33,6 @@ ${st.materials.length ? `<div class="list doc-list"><div class="doc-row doc-head
       try { await call('materials.add', { files: await readFiles(files) }); } catch (e) { toast(e.message, true); }
       paint();
     });
-    root.querySelectorAll('[data-kind]').forEach((x) => (x.onchange = async () => { await call('materials.setKind', { id: x.dataset.kind, kind: x.value }); paint(); }));
   };
   on(root, {
     rm: async (b) => { await call('materials.remove', { id: b.dataset.id }); paint(); },

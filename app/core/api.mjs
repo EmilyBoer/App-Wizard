@@ -199,7 +199,11 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'settings.testKey': async () => { await claude().send({ system: 'Reply with OK.', content: 'Say OK', fast: true, maxTokens: 5 }); return { ok: true }; },
 
     // ----- materials -----
-    'materials.list': () => store().get('materials').list.map(({ text, raw, original, ...m }) => ({ ...m, chars: (text || '').length })),
+    'materials.list': () => {
+      // Fix files we sorted wrong before December 22: a resume read as "a job you want".
+      for (const m of store().get('materials').list) if (m.kind === 'job_posting' && ai.looksLikeResume(m.name, m.summary)) methods['materials.setKind']({ id: m.id, kind: 'resume' });
+      return store().get('materials').list.map(({ text, raw, original, ...m }) => ({ ...m, chars: (text || '').length }));
+    },
     'materials.add': async ({ files = [], text, name, defer, kind }) => {
       if (text) files = [...files, { name: name || 'Pasted text.txt', data: Buffer.from(text).toString('base64') }];
       const hasKey = claudeReady();
