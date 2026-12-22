@@ -1202,3 +1202,6 @@ html .job-main .job-head > div { margin: 0; }
 .fit-cell .small { line-height: 1.45; }
 @media (max-width: 1000px) { .fit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fit-cell:nth-child(3) { border-left: 0; } .fit-cell:nth-child(n+3) { border-top: 1px solid var(--mist); } }
 @media (max-width: 560px) { .fit-grid { grid-template-columns: 1fr; } .fit-cell { border-left: 0; } .fit-cell + .fit-cell { border-top: 1px solid var(--mist); } .fit-top { padding: 20px; } .fit-cell { padding: 16px 20px; } }
+/* Vault: adding a line is a quiet link until you want it (Emily, December 22). */
+.vault-add-open { align-self: flex-start; }
+.vault-add[hidden], .vault-add-open[hidden] { display: none !important; }
