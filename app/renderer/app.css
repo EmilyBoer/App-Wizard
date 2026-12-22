@@ -1231,3 +1231,8 @@ html .job-main .job-head > div { margin: 0; }
 .modal-back.fb-pointing .modal { opacity: 0; transform: translateX(24px); transition: opacity .15s, transform .15s; }
 .fb-tip { position: fixed; z-index: 90; top: 14px; left: 50%; transform: translateX(-50%); background: var(--plum-night); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 15px; box-shadow: 0 8px 24px rgb(38 27 42 / .25); pointer-events: none; }
 .fb-ring.fb-hover { box-shadow: 0 0 0 3px var(--pink), 0 0 0 5px var(--plum-night); transition: none; z-index: 89; }
+/* Dark mode (Emily, December 22: "section name disappears on dark mode"): the newer white boxes get the
+   light-surface text colors, and headings and template names that sit on the dark page stay light. */
+.fit-card, .app-card, .dz-body { --attention: var(--plum-night); --good: var(--plum-night); --ink: var(--plum-night); --ink-2: var(--plum-night); --ink-muted: var(--plum); --link: var(--plum-night); --line: var(--mist); color: var(--ink); }
+html.dark-app .dz-group > summary, html.dark-app .dz-group[data-g="tpl"] .dz-thumb b { color: var(--eggshell); }
+html.dark-app .dz-group[data-g="tpl"] > .dz-body { --ink: var(--eggshell); --ink-muted: var(--mist); color: var(--eggshell); }
