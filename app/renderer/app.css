@@ -1164,3 +1164,29 @@ html.light-app .ask:hover { background: var(--plum); border-color: var(--plum); 
 #fb-subwrap[hidden] { display: none !important; }
 .fb-foot [data-close] { margin-left: 4px; }
 .fb-foot .btn { min-height: 44px; }
+/* Job page header: even breathing room between back link, tag, title, details and posting link. */
+.job-back { align-self: flex-start; margin-bottom: 12px; }
+.job-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.job-head h1 { margin: 4px 0 0; line-height: 1.1; }
+.job-head .job-post { align-self: flex-start; margin-top: 2px; }
+/* Dropdowns: our own chevron with room to breathe, instead of the browser's arrow jammed at the edge. */
+select:not([multiple]) {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 48px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23261B2A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.25 7 9.25l4-4'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 18px center !important; background-size: 14px !important;
+  text-overflow: ellipsis;
+}
+html.dark-app select:not([multiple]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%23F3EEF5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5.25 7 9.25l4-4'/%3E%3C/svg%3E") !important; }
+/* Job page rhythm: back link, header, then each section with the same room between them. */
+.job-main { display: flex; flex-direction: column; gap: 48px; }
+.job-main > .job-back { margin-bottom: -32px; }
+.job-head { gap: 12px; margin-bottom: 0; }
+.job-head h1 { margin: 0; }
+.job-head .job-post { margin-top: 0; }
+.job-main > section.stack { gap: 20px; }
+.job-main > section.stack > h2 { margin: 0; }
+.job-main .app-cards + .row { margin-top: 4px; }
+html .job-main .job-head h1 { line-height: 1.1; margin: 0; }
+html .job-main .job-head > div { margin: 0; }
+.job-main .app-cards ~ .row .btn.link:first-child, .job-main section.stack > .row:last-child > .btn:first-child { margin-left: 0; padding-left: 0; }

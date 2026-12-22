@@ -11,17 +11,32 @@ export async function render(root, [jobId, then], app) {
     const resume = j.documents.find((d) => d.kind === 'resume'), letter = j.documents.find((d) => d.kind === 'letter');
     const t = j.tracker;
     root.innerHTML = `<div class="page"><div>
-<section class="main">
-  <a href="#/dashboard" class="small">← All jobs</a>
-  <div><div class="row">${t ? tag(trLabel(t.status), STATUS_TAG[t.status]) : ''}<span class="small muted">${esc(posted(j))}</span></div>
+<section class="main job-main">
+  <a href="#/dashboard" class="small job-back">← All jobs</a>
+  <div class="job-head"><div class="row">${t ? tag(trLabel(t.status), STATUS_TAG[t.status]) : ''}<span class="small muted">${esc(posted(j))}</span></div>
   <h1>${esc(j.title)}</h1><div style="font-size:18px">${esc([j.company, j.location, j.payText].filter(Boolean).join(' · '))}</div>
-  ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="small" style="display:inline-block;margin:4px 0 16px">View the posting</a>` : ''}</div>
+  ${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener" class="small job-post">View the posting</a>` : ''}</div>
   ${j.hiddenBecause?.length ? `<div class="note att">Hidden from your matches: ${esc(j.hiddenBecause.join(' '))}</div>` : ''}
   ${!j.description ? `<section class="card featured"><h2>Paste the job description</h2><p class="muted">${j.fromAlert ? `${esc(j.fromAlert)} doesn’t let us read the job. ` : ''}View the posting, copy the description, and paste it here so we can check the fit and write your application.</p>
   ${j.searchUrl ? `<div class="row"><a class="btn secondary" href="${esc(j.searchUrl)}" target="_blank" rel="noopener">Find this job online</a>${j.alertPosted || j.alertPay ? `<span class="small muted">${esc([j.alertPay, j.alertPosted].filter(Boolean).join(' · '))}</span>` : ''}</div>` : ''}
   <div class="grid"><input type="text" id="tt" value="${esc(j.title)}" placeholder="Title"><input type="text" id="tc" value="${esc(j.company)}" placeholder="Company"><input type="text" id="tl" value="${esc(j.location || '')}" placeholder="Location"></div><textarea id="td" style="min-height:180px"></textarea><button class="btn primary" data-act="settext" style="align-self:flex-start">Save</button></section>` : ''}
 
-  ${j.description ? `<section class="stack"><h2>Why it’s a match</h2>
+  ${j.description ? `<section class="stack"><h2>Your application</h2>
+  <div class="app-cards">
+    <div class="app-card">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Tailored resume</b><span class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</span>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
+    <div class="app-card">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Cover letter</b><span class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</span>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
+    <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/setup/8">Your saved answers</a></div>
+  </div>
+  <div class="row">
+    ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft my application</button>`}
+    ${resume ? '<button class="btn" data-act="make" data-busy="Writing…">Make a new version</button>' : ''}
+    <button class="btn secondary" data-act="cheat">Make interview cheat sheet</button>
+    <span data-progress="docs" class="small muted"></span>
+  </div>
+  <div class="row">${t && t.status !== 'applied' ? '<button class="btn small" data-act="applied">I applied</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}<button class="btn small" data-act="no">Not for me</button></div>
+  </section>
+
+  <section class="stack"><h2>Why it’s a match</h2>
   ${m ? `<p>${esc(m.why)}</p>
   ${(() => { // Emily, December 20: the four fit boxes as rows, and "They want" plus "Have you done this?" as one list.
     const tile = (label, value, note, ok) => `<div class="fit-row"><span class="fit-label">${label}</span><b class="fit-val"${ok === false ? ' style="color:var(--attention)"' : ''}>${value}</b><span class="small muted">${esc(note || '')}</span></div>`;
@@ -52,20 +67,6 @@ export async function render(root, [jobId, then], app) {
   : `<div class="row"><span class="muted">${esc((j.scoreReasons || []).join(' · '))}</span><button class="btn secondary" data-act="explain" data-busy="Checking the fit…">Check the fit</button></div>`}
   </section>
 
-  <section class="stack"><h2>Your application</h2>
-  <div class="app-cards">
-    <div class="app-card">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Tailored resume</b><span class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</span>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
-    <div class="app-card">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Cover letter</b><span class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</span>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
-    <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/setup/8">Your saved answers</a></div>
-  </div>
-  <div class="row">
-    ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft my application</button>`}
-    ${resume ? '<button class="btn" data-act="make" data-busy="Writing…">Make a new version</button>' : ''}
-    <button class="btn secondary" data-act="cheat">Make interview cheat sheet</button>
-    <span data-progress="docs" class="small muted"></span>
-  </div>
-  <div class="row">${t && t.status !== 'applied' ? '<button class="btn small" data-act="applied">I applied</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}<button class="btn small" data-act="no">Not for me</button></div>
-  </section>
 
   ` : ''}
 </section>
