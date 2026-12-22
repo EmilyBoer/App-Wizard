@@ -100,6 +100,30 @@ export function startHosted({ base, port = 8080, host = '0.0.0.0', fetchImpl = f
   const attempts = new Map();
   const tooMany = (ip) => { const t = Date.now(); const list = (attempts.get(ip) || []).filter((x) => t - x < 15 * 60e3); list.push(t); attempts.set(ip, list); return list.length > 10; };
 
+  // The morning check on the website (December 22): every few minutes, each account whose morning hour has
+  // come in its own time zone gets its run, once a day. One at a time, so the Claude bill stays calm.
+  let morningBusy = false;
+  const localDay = (d, tz) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch { return d.toISOString().slice(0, 10); } };
+  const localHour = (d, tz) => { try { return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(d)); } catch { return d.getUTCHours(); } };
+  const morning = async () => {
+    if (morningBusy) return; morningBusy = true;
+    try {
+      let list = []; try { list = JSON.parse(fs.readFileSync(path.join(base, 'accounts.json'), 'utf8')); } catch {}
+      for (const acct of list) {
+        const a = createApi({ base, fetchImpl: safe, ...(claudeFactory ? { claudeFactory } : {}), ...(now ? { now } : {}), persistSession: false, hosted: true, appUrl: `${origin()}/app/` });
+        if (!a.restore(acct.id)) continue;
+        const st = a.store().get('settings'); const setup = a.store().get('setup');
+        if (!st.morningOn || !(setup?.done || []).includes(10)) continue;
+        const tz = st.timeZone || 'America/Los_Angeles', t = now ? now() : new Date();
+        const last = st.lastBatch?.at ? localDay(new Date(st.lastBatch.at), tz) : null;
+        if (localHour(t, tz) < Number(st.morningHour ?? 7) || last === localDay(t, tz)) continue;
+        try { await a.call('batch.run', { reason: 'morning' }); } catch (e) { console.error('Morning run', acct.id, e.message); }
+      }
+    } finally { morningBusy = false; }
+  };
+  const morningTimer = setInterval(morning, 5 * 60e3); morningTimer.unref();
+  setTimeout(morning, 30e3).unref();
+
   const sweep = setInterval(() => {
     const t = Date.now();
     for (const [sid, v] of live) if (t - v.seen > IDLE_MS && !v.listeners.size) live.delete(sid);

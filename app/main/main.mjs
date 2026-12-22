@@ -96,7 +96,8 @@ function scheduleMorning() {
   const tick = async () => {
     if (!api.session) return;
     const s = api.store().get('settings');
-    if (!s.morningOn || !s.claudeKey) return;
+    // Runs with the built-in key too (Emily, December 22: no new jobs this morning; it used to wait for a personal key nobody has any more).
+    if (!s.morningOn) return;
     const now = new Date();
     const today = now.toLocaleDateString('en-CA');
     const last = s.lastBatch?.at ? new Date(s.lastBatch.at).toLocaleDateString('en-CA') : null;

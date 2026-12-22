@@ -206,7 +206,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
 
     // ----- settings -----
     'settings.get': () => { const s = store().get('settings'); return { ...s, claudeKey: s.claudeKey ? `••••${s.claudeKey.slice(-4)}` : '', hasKey: Boolean(s.claudeKey) }; },
-    'settings.save': (patch) => store().update('settings', (s) => { for (const k of ['model', 'fastModel', 'morningHour', 'morningCount', 'morningOn', 'letterWhen']) if (k in patch) s[k] = patch[k]; if (patch.claudeKey && !patch.claudeKey.startsWith('••••')) s.claudeKey = patch.claudeKey.trim(); }) && methods['settings.get'](),
+    'settings.save': (patch) => store().update('settings', (s) => { for (const k of ['model', 'fastModel', 'morningHour', 'morningCount', 'morningOn', 'letterWhen', 'timeZone']) if (k in patch) s[k] = patch[k]; if (patch.claudeKey && !patch.claudeKey.startsWith('••••')) s.claudeKey = patch.claudeKey.trim(); }) && methods['settings.get'](),
     'settings.testKey': async () => { await claude().send({ system: 'Reply with OK.', content: 'Say OK', fast: true, maxTokens: 5 }); return { ok: true }; },
 
     // ----- materials -----

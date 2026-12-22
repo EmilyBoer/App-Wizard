@@ -27,6 +27,8 @@ export const app = {
 };
 // Light or dark inside the app. Remembered in this browser; light unless someone picks dark.
 app.theme = () => { try { return localStorage.getItem('margo-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } };
+// The website runs the morning check in your own time zone (December 22).
+app.saveTimeZone = () => { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz && sessionStorage.getItem('margo-tz') !== tz) call('settings.save', { timeZone: tz }).then(() => sessionStorage.setItem('margo-tz', tz)).catch(() => {}); } catch {} };
 app.applyTheme = (inside) => {
   const dark = app.theme() === 'dark', h = document.documentElement.classList;
   h.toggle('light-app', inside && !dark); h.toggle('dark-app', inside && dark);
@@ -240,6 +242,7 @@ async function route() {
   if (!root.querySelector('#screen')) shell();
   await app.refresh();
   const done = app.overview.setup.done.includes(10);
+  if (done) app.saveTimeZone();
   let screen = ROUTES[name];
   // Until setup is finished, setup is the only place to be.
   if (!screen || name === 'login' || (!done && name !== 'build')) {
