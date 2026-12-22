@@ -1215,3 +1215,8 @@ html .job-main .job-head > div { margin: 0; }
 /* Close ×: no purple disc on hover, just a quiet darken (Emily, December 22). */
 .modal-x:hover, html.light-app .modal-x:hover { background: transparent; color: var(--plum); }
 .modal-x:focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; }
+/* Design page (Emily, December 22): template pictures three across, and one corner radius for the pictures and the preview page. */
+.dz-thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 20px 16px; }
+.dz-thumb .dz-mini { border-radius: 10px !important; }
+.dz-scale iframe { overflow: hidden; }
+@media (max-width: 560px) { .dz-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }

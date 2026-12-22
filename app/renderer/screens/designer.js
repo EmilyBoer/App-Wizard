@@ -134,6 +134,8 @@ ${group('page', 'Page', `<b class="small">Paper</b>${seg('paper', d.paper || 'le
     const room = window.innerHeight - 84 - (el.querySelector('.dz-bar')?.offsetHeight || 30) - 10 - 24;
     const scale = Math.min(1, (stage.clientWidth - pad * 2) / pw, sideBySide ? Math.max(0.3, (room - pad * 2) / ph) : 1);
     scaleBox.style.transform = `scale(${scale})`;
+    // Same 10px corners on screen as the template pictures, whatever the zoom.
+    scaleBox.querySelectorAll('iframe').forEach((f) => f.style.setProperty('border-radius', `${10 / scale}px`, 'important'));
     scaleBox.style.width = pw + 'px';
     scaleBox.style.left = Math.max(pad, (stage.clientWidth - pw * scale) / 2) + 'px';
     scaleBox.style.top = pad + 'px';
