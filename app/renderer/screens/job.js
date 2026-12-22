@@ -36,10 +36,11 @@ export async function render(root, [jobId, then], app) {
   <div class="row">${t && t.status !== 'applied' ? '<button class="btn small" data-act="applied">I applied</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}<button class="btn small" data-act="no">Not for me</button></div>
   </section>
 
-  <section class="stack"><h2>Why it’s a match</h2>
-  ${m ? `<p>${esc(m.why)}</p>
+  <section class="stack"><h2>How it fits</h2>
+  ${m ? `
   ${(() => { // Emily, December 20: the four fit boxes as rows, and "They want" plus "Have you done this?" as one list.
-    const tile = (label, value, note, ok) => `<div class="fit-row"><span class="fit-label">${label}</span><b class="fit-val"${ok === false ? ' style="color:var(--attention)"' : ''}>${value}</b><span class="small muted">${esc(note || '')}</span></div>`;
+    // Emily, December 22: the summary and the four checks as one card, led by a plain verdict.
+    const tile = (label, value, note, ok) => `<div class="fit-cell"><span class="fit-label">${label}</span><b class="fit-val"${ok === false ? ' style="color:var(--attention)"' : ''}>${value}</b><span class="small muted">${esc(note || '')}</span></div>`;
     const must = m.mustHaves || [];
     const gaps = must.map((x, i) => (x.fit === 'gap' ? i : -1)).filter((i) => i >= 0);
     // Closest thing in their vault, so they have a starting point: the bullet sharing the most words with the ask.
@@ -47,11 +48,17 @@ export async function render(root, [jobId, then], app) {
     const all = profile.roles.flatMap((r) => r.bullets.filter((bb) => !bb.variantOf).map((bb) => ({ text: bb.text, where: r.company })));
     const closest = (want) => { const w = words(want); let best = null, score = 0; for (const x of all) { const n = [...words(x.text)].filter((y) => w.has(y)).length; if (n > score) { score = n; best = x; } } return score >= 2 ? best : null; };
     const roleOpts = profile.roles.map((r) => `<option value="${r.id}">${esc(r.title)} · ${esc(r.company)}</option>`).join('');
-    return `<div class="list fit-rows">
-    ${tile('Qualified', m.qualified?.ok ? '✓ Yes' : 'Partly', `${must.filter((x) => x.fit !== 'gap').length} of ${must.length} must-haves`, m.qualified?.ok)}
-    ${tile('Direction', esc(cap(m.direction?.label)), m.direction?.note)}
-    ${tile('Mission', esc(cap(m.mission?.label)), m.mission?.note)}
-    ${tile('Practical', m.practical?.ok ? '✓ Passes' : 'Check', m.practical?.note, m.practical?.ok)}
+    const met = must.filter((x) => x.fit !== 'gap').length;
+    const off = /off|pivot|step down/i.test(m.direction?.label || '');
+    const verdict = off || (must.length && met / must.length < 0.5) ? ['Probably not for you', 'muted'] : m.qualified?.ok && m.practical?.ok ? ['A strong match', 'good'] : ['Worth a look', 'att'];
+    return `<div class="fit-card">
+    <div class="fit-top">${tag(verdict[0], verdict[1])}<p>${esc(m.why)}</p></div>
+    <div class="fit-grid">
+    ${tile('Can you do it?', m.qualified?.ok ? 'Yes' : 'Partly', `${met} of ${must.length} must-haves`, m.qualified?.ok)}
+    ${tile('The work you want?', esc(cap(m.direction?.label)), m.direction?.note)}
+    ${tile('The company', esc(cap(m.mission?.label)), m.mission?.note)}
+    ${tile('Pay and place', m.practical?.ok ? 'Fits' : 'Check', m.practical?.note, m.practical?.ok)}
+    </div>
   </div>
   <h3>What they want</h3>
   <div class="list want-rows">${must.map((x, i) => {

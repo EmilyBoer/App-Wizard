@@ -1190,3 +1190,15 @@ html.dark-app select:not([multiple]) { background-image: url("data:image/svg+xml
 html .job-main .job-head h1 { line-height: 1.1; margin: 0; }
 html .job-main .job-head > div { margin: 0; }
 .job-main .app-cards ~ .row .btn.link:first-child, .job-main section.stack > .row:last-child > .btn:first-child { margin-left: 0; padding-left: 0; }
+/* How it fits: one card, verdict and summary on top, the four checks side by side below. */
+.fit-card { background: #fff; border: 1px solid var(--mist); border-radius: 20px; overflow: hidden; }
+.fit-top { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px 28px; }
+.fit-top p { margin: 0; font-size: 17px; line-height: 1.55; max-width: 72ch; }
+.fit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--mist); }
+.fit-cell { display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; border-left: 1px solid var(--mist); }
+.fit-cell:first-child { border-left: 0; }
+.fit-cell .fit-label { font-size: 13px; color: var(--muted, #6b5e70); }
+.fit-cell .fit-val { font-size: 18px; }
+.fit-cell .small { line-height: 1.45; }
+@media (max-width: 1000px) { .fit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fit-cell:nth-child(3) { border-left: 0; } .fit-cell:nth-child(n+3) { border-top: 1px solid var(--mist); } }
+@media (max-width: 560px) { .fit-grid { grid-template-columns: 1fr; } .fit-cell { border-left: 0; } .fit-cell + .fit-cell { border-top: 1px solid var(--mist); } .fit-top { padding: 20px; } .fit-cell { padding: 16px 20px; } }
