@@ -1236,3 +1236,13 @@ html .job-main .job-head > div { margin: 0; }
 .fit-card, .app-card, .dz-body { --attention: var(--plum-night); --good: var(--plum-night); --ink: var(--plum-night); --ink-2: var(--plum-night); --ink-muted: var(--plum); --link: var(--plum-night); --line: var(--mist); color: var(--ink); }
 html.dark-app .dz-group > summary, html.dark-app .dz-group[data-g="tpl"] .dz-thumb b { color: var(--eggshell); }
 html.dark-app .dz-group[data-g="tpl"] > .dz-body { --ink: var(--eggshell); --ink-muted: var(--mist); color: var(--eggshell); }
+.fit-top p { max-width: none; }
+/* Jobs and work on this resume (December 22). */
+.pick-jobs { gap: 12px; }
+.pick-job { border: 1px solid var(--mist); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pick-role { border: 0 !important; padding: 0 !important; background: none !important; }
+.pick-lines { display: flex; flex-direction: column; gap: 6px; padding-left: 28px; }
+.pick-lines[hidden] { display: none; }
+.pick-line { border: 0 !important; padding: 4px 0 !important; background: none !important; align-items: flex-start; }
+html .modal .pick-job label.radio { border: 0 !important; box-shadow: none !important; background: none !important; padding: 2px 0 !important; min-height: 0; border-radius: 0; }
+html .modal .pick-job .pick-lines label.radio + label.radio { border-top: 1px solid var(--mist) !important; padding-top: 8px !important; }

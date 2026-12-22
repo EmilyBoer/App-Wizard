@@ -1018,6 +1018,32 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const fresh = docById(did); fresh.reviewed = true; saveDoc(fresh);
       return slimDoc(fresh);
     },
+    // Choose which jobs and which lines are on a tailored resume (Emily, December 22: "swap out jobs and change work").
+    // Lines we already tailored keep their wording; anything added comes word for word from the vault.
+    'docs.content': ({ id: did }) => {
+      const d = docById(did); if (d.kind !== 'resume') throw new UserError('Only resumes have jobs to choose.');
+      const on = new Map((d.data.roles || []).map((r) => [r.roleId, new Set(r.bullets.map((b) => b.root || b.from))]));
+      return { roles: store().get('profile').roles.map((r) => ({ id: r.id, title: r.title, company: r.company, start: r.start, end: r.end, on: on.has(r.id),
+        bullets: r.bullets.filter((b) => !b.variantOf).map((b) => ({ id: b.id, text: (d.data.roles.find((x) => x.roleId === r.id)?.bullets.find((x) => (x.root || x.from) === b.id)?.text) || b.text, on: Boolean(on.get(r.id)?.has(b.id)) })) })) };
+    },
+    'docs.setContent': ({ id: did, roles = [] }) => {
+      const d = docById(did); if (d.kind !== 'resume') throw new UserError('Only resumes have jobs to choose.');
+      const prof = store().get('profile').roles;
+      const before = new Map((d.data.roles || []).map((r) => [r.roleId, r]));
+      const next = roles.map(({ roleId, bullets = [] }) => {
+        const pr = prof.find((r) => r.id === roleId); if (!pr) return null;
+        const old = before.get(roleId);
+        return { roleId, company: old?.company || pr.company, title: old?.title || pr.title, start: pr.start, end: pr.end, location: old?.location ?? pr.location ?? '',
+          bullets: bullets.map((bid) => old?.bullets.find((x) => (x.root || x.from) === bid) || (() => { const b = pr.bullets.find((x) => x.id === bid); return b ? { from: b.id, root: b.id, text: b.text, relevance: 0 } : null; })()).filter(Boolean) };
+      }).filter(Boolean);
+      if (!next.length) throw new UserError('Keep at least one job on the resume.');
+      // Newest job first, like every resume.
+      const key = (r) => (String(r.end).toLowerCase() === 'present' ? '9999' : String(r.end || '')) + String(r.start || '');
+      next.sort((a, b) => key(b).localeCompare(key(a)));
+      d.data.roles = next; d.cuts = []; d.original = structuredClone(d.data); d.status = 'draft';
+      saveDoc(d);
+      return { ...d, html: renderDoc(d) };
+    },
     'docs.limits': () => { const d = store().get('design'); return { maxPages: maxPages(d), page: pageSize(d) }; },
 
     // ----- morning batch -----

@@ -58,6 +58,7 @@ async function viewer(root, docId, app) {
 </section>
 <aside class="side stack">
   ${isResume ? `<section class="card tight"><h3>New wordings</h3><p class="small muted">See which lines are new wording and which came straight from your library. Approved wordings are saved for future resumes.</p><button class="btn small secondary" data-act="review" style="align-self:flex-start">Review lines</button></section>` : ''}
+  ${isResume ? `<section class="card tight"><h3>Jobs and work on this resume</h3><p class="small muted">Swap jobs in or out, and pick which of your lines each one shows.</p><button class="btn small secondary" data-act="content">Choose jobs and lines</button></section>` : ''}
   <section class="card quiet tight"><h3>Edit a line</h3><p class="small muted">Click any line in the ${isResume ? 'resume' : 'letter'} to change it. Your edits teach Margo how you like things written.</p></section>
   ${(doc.checks || []).length ? `<section class="card tight"><h3>We checked it</h3><ul class="small" style="margin:0;padding-left:18px">${doc.checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>` : `<section class="card tight"><h3>We checked it</h3><p class="small">Every ${isResume ? 'line' : 'fact'} comes from your profile. Numbers match.</p></section>`}
   ${isResume && (doc.cuts || []).length ? `<section class="card tight"><h3>To fit ${limits.maxPages === 1 ? 'one page' : '1½ pages'}, we cut</h3><ul class="small" style="margin:0;padding-left:18px">${doc.cuts.map((c) => `<li>${esc(c)}</li>`).join('')}</ul><button class="btn small" data-act="uncut">Put everything back</button></section>` : ''}
@@ -175,6 +176,22 @@ ${nw.map((l) => `<div class="card tight rv-line ${l.decision || ''}" data-path="
     },
     copy: async () => { const t = await call('docs.text', { id: doc.id }); await navigator.clipboard.writeText(t).then(() => toast('Copied. Paste it into Word, Google Docs or a form.'), () => modal(`<h2>Plain text</h2><textarea style="min-height:360px">${esc(t)}</textarea><button class="btn" data-close>Close</button>`)); },
     review: () => reviewLines(),
+    content: async () => {
+      const c = await call('docs.content', { id: doc.id });
+      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const nice = (v) => { const x = String(v || ''); if (/^present$/i.test(x)) return 'Present'; const m = x.match(/^(\d{4})-(\d{2})/); return m ? `${MON[+m[2] - 1]} ${m[1]}` : x; };
+      const when = (r) => [nice(r.start), nice(r.end)].filter(Boolean).join(' – ');
+      modal(`<h2>Jobs and work on this resume</h2><p class="muted small">Tick the jobs to show, then the lines under each. New lines come from your bullet vault, word for word.</p>
+<div class="stack pick-jobs">${c.roles.map((r) => `<section class="pick-job" data-role="${esc(r.id)}"><label class="radio pick-role"><input type="checkbox" data-r ${r.on ? 'checked' : ''}><span><b>${esc(r.title)}</b> · ${esc(r.company)} <span class="tiny muted">${esc(when(r))}</span></span></label>
+<div class="pick-lines" ${r.on ? '' : 'hidden'}>${r.bullets.map((b) => `<label class="radio pick-line"><input type="checkbox" data-b="${esc(b.id)}" ${b.on ? 'checked' : ''}><span class="small">${esc(b.text)}</span></label>`).join('') || '<p class="tiny muted">No lines in your vault for this job yet.</p>'}</div></section>`).join('')}</div>
+<div class="row"><button class="btn primary" id="pc-save" data-busy="Updating…">Update the resume</button><button class="btn" data-close>Cancel</button></div>`, { wide: true, onMount: (m, close) => {
+        m.querySelectorAll('[data-r]').forEach((x) => (x.onchange = () => { x.closest('.pick-job').querySelector('.pick-lines').hidden = !x.checked; }));
+        m.querySelector('#pc-save').onclick = async () => {
+          const roles = [...m.querySelectorAll('.pick-job')].filter((j) => j.querySelector('[data-r]').checked).map((j) => ({ roleId: j.dataset.role, bullets: [...j.querySelectorAll('[data-b]:checked')].map((b) => b.dataset.b) }));
+          try { doc = await call('docs.setContent', { id: doc.id, roles }); close(); paint(); toast('Resume updated.'); } catch (e) { toast(e.message, true); }
+        };
+      } });
+    },
     approve: async () => { const r = await call('docs.approve', { id: doc.id }); doc = await call('docs.get', { id: doc.id }); paint(); toast(r.addedToLibrary ? `Marked final. ${r.addedToLibrary} new wording${r.addedToLibrary > 1 ? 's' : ''} added to your bullet library.` : 'Marked final.'); },
     uncut: async () => { await call('docs.resetCuts', { id: doc.id }); doc = await call('docs.get', { id: doc.id }); paint(); },
   });
