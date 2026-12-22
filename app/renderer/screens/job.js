@@ -28,7 +28,7 @@ export async function render(root, [jobId, then], app) {
     <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/setup/8">Your saved answers</a></div>
   </div>
   <div class="row">
-    ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft my application</button>`}
+    ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft application</button>`}
     ${resume ? '<button class="btn" data-act="make" data-busy="Writing…">Make a new version</button>' : ''}
     <button class="btn secondary" data-act="cheat">Make interview cheat sheet</button>
     <span data-progress="docs" class="small muted"></span>
@@ -74,7 +74,7 @@ export async function render(root, [jobId, then], app) {
       return `<div class="want-row want-gap" data-gap="${gi}"><div class="want-ask">${esc(x.want)}</div><div class="want-have stack-s">${answered === 'no' ? '<span class="muted">You said you don’t have this experience. We won’t claim it.</span>' : answered === 'yes' ? '<span class="muted">Added to your vault.</span>' : `<b>Address this requirement</b>${q && q !== x.want ? `<span class="small muted">${esc(q)}</span>` : ''}${near ? `<span class="small">Closest we have: “${esc(near.text)}” <span class="muted">(${esc(near.where)})</span></span>` : ''}
         <div class="gap-input"><textarea class="gap-text" placeholder="Where, what you did, and what happened. Or tap the mic and just tell us." style="min-height:64px"></textarea><button type="button" class="ask-margo" data-act="askmargo" data-i="${gi}" title="${canSpeak() ? 'Talk to Margo: tell us what you did and we’ll write it up' : 'Tell Margo, and we’ll write it up from what you typed'}" aria-label="Tell Margo">${canSpeak() ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 2l1.8 4.9L19 8.7l-4.1 3.4L16.2 17 12 14.3 7.8 17l1.3-4.9L5 8.7l5.2-1.8z"/></svg>'}<span>Tell Margo</span></button></div>
         <p class="tiny muted gap-said" role="status" aria-live="polite"></p>
-        <div class="row"><select class="gap-role" aria-label="At which job">${roleOpts}</select><button class="btn small secondary" data-act="gapsave" data-i="${gi}" data-busy="Adding…">Add to my vault</button><button class="btn small" data-act="gapno" data-i="${gi}">Don’t have experience</button></div>`}</div><span class="want-fit">${answered ? '' : `<button type="button" class="btn link small" data-act="gapleave" data-i="${gi}" title="Take this requirement off the list">Leave out</button>`}</span></div>`;
+        <div class="row"><select class="gap-role" aria-label="At which job">${roleOpts}</select><button class="btn small secondary" data-act="gapsave" data-i="${gi}" data-busy="Adding…">Add to vault</button></div>`}</div><span class="want-fit">${answered ? '' : `<button type="button" class="btn link small" data-act="gapleave" data-i="${gi}" title="Take this requirement off the list">Leave out</button>`}</span></div>`;
     }).join('')}</div>`; })()}
   <button class="btn link" data-act="explain" data-force="1" style="align-self:flex-start">Check again</button>`
   : `<div class="row"><span class="muted">${esc((j.scoreReasons || []).join(' · '))}</span><button class="btn secondary" data-act="explain" data-busy="Checking the fit…">Check the fit</button></div>`}
@@ -146,7 +146,7 @@ export async function render(root, [jobId, then], app) {
   }
   root.innerHTML = `<div class="page">${working('Loading…')}</div>`;
   await paint();
-  // "Draft my application" on a job card lands here and starts drafting straight away.
+  // "Draft application" on a job card lands here and starts drafting straight away.
   if (then === 'draft') { history.replaceState(null, '', `#/job/${encodeURIComponent(jobId)}`); root.querySelector('.btn.primary[data-act="make"]')?.click(); }
 }
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');

@@ -27,7 +27,7 @@ for (const r of routes) {
   if (!exit) problems.push(`${r}: no visible way out (nav or back link)`);
   const audit = await p.evaluate(() => {
     const vis = (e) => e.offsetParent && !e.closest('.modal-back, iframe, .dz-preview, .dz-mini, .own-sheet');
-    // Repeated row actions ("Draft my application" on each job) use the small main button and don't count.
+    // Repeated row actions ("Draft application" on each job) use the small main button and don't count.
     const primaries = [...document.querySelectorAll('#screen .btn.primary:not(.small)')].filter(vis).length;
     const sizes = new Map();
     for (const e of document.querySelectorAll('#screen *')) { if (!vis(e) || !e.childNodes.length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; const fs = parseFloat(getComputedStyle(e).fontSize); sizes.set(fs, (sizes.get(fs) || 0) + 1); }

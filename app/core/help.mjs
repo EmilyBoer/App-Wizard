@@ -18,7 +18,7 @@ export const ARTICLES = [
 6. Your resume: we rebuild your own resume design (or you pick one of ours) and show it working on a real job.
 
 After that, find your matches on [Your journey](#/journey).` },
-  { id: 'tailor', title: 'How do I tailor my resume to a job description with AI?', tags: 'tailor tailored resume job description keywords ats match customize', body: `Open a job and press Draft my application (or Create application on a saved job). We write a resume for that job from your bullet vault: we lead with what the job asks for, reorder and reword your real results, and write a fresh summary.
+  { id: 'tailor', title: 'How do I tailor my resume to a job description with AI?', tags: 'tailor tailored resume job description keywords ats match customize', body: `Open a job and press Draft application (or Create application on a saved job). We write a resume for that job from your bullet vault: we lead with what the job asks for, reorder and reword your real results, and write a fresh summary.
 
 Every line comes from your own history, and every number is checked against it. See it all under Your application on the job's page, or in [Documents](#/documents).` },
   { id: 'cover-letter', title: 'Can AI write a cover letter that sounds like me?', tags: 'cover letter ai write my voice tone personal sound like me', body: `Yes. Every application gets a cover letter written from your real experience, in the voice we learned from your writing samples and the cover letters you shared in setup.
@@ -29,7 +29,7 @@ Not quite you? Add more samples in [Writing voice](#/profile/style). We also fla
 To change a fact (a date, a title, a result), change it in your [bullet vault](#/profile/vault). Every resume is built from it, so fixing it there fixes it everywhere. Use + Add a bullet under a job to add something new.` },
   { id: 'gaps', title: 'What if a job asks for experience I don’t have on my resume?', tags: 'gap missing skill requirement experience fill in have you done this', body: `On the job's page, What they want lists each thing the job asks for. Anything we can't find in your history shows Address this requirement.
 
-Tell us if you've done it: type it, or tap the mic and just say it, and we write it up as one resume line from only what you said. Add it to your vault, or press Don’t have experience and we won't claim it. We never invent experience.` },
+Tell us if you've done it: type it, or tap the mic and just say it, and we write it up as one resume line from only what you said. Add it to your vault, or press Leave out to take it off the list. We never claim what you haven't done. We never invent experience.` },
   { id: 'truth', title: 'Will an AI resume writer make things up?', tags: 'truth lie invent accurate facts honest fabricate hallucinate', body: `Not Margo. Everything we write comes from your own history. We reword and reorder; we never invent jobs, dates, numbers, skills or results.
 
 After Claude writes a draft, we check it in code: every resume line must come from a line in your [bullet vault](#/profile/vault), and every number must match. Anything that fails goes back to your own wording.` },

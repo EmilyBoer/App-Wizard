@@ -1246,3 +1246,11 @@ html.dark-app .dz-group[data-g="tpl"] > .dz-body { --ink: var(--eggshell); --ink
 .pick-line { border: 0 !important; padding: 4px 0 !important; background: none !important; align-items: flex-start; }
 html .modal .pick-job label.radio { border: 0 !important; box-shadow: none !important; background: none !important; padding: 2px 0 !important; min-height: 0; border-radius: 0; }
 html .modal .pick-job .pick-lines label.radio + label.radio { border-top: 1px solid var(--mist) !important; padding-top: 8px !important; }
+/* What we learned about your voice (December 22). */
+.voice-learned h3 { margin: 8px 0 0; font-size: 17px; }
+.voice-learned ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.voice-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.voice-nums > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--mist); border-radius: 14px; }
+.voice-nums b { font-size: 22px; }
+.voice-ex { margin: 0; padding: 10px 16px; border-left: 3px solid var(--pink); font-size: 15px; line-height: 1.55; }
+@media (max-width: 700px) { .voice-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -58,7 +58,7 @@ function answer(system, content) {
       underselling: [{ ...D.UNDERSELLING, source: linkedin }],
     };
   }
-  if (system.includes('You describe how a person writes')) return { guide: D.VOICE.guide, sampleLine: D.VOICE.sampleLine };
+  if (system.includes('studies how one person writes')) return { guide: D.VOICE.guide, sampleLine: D.VOICE.sampleLine };
   if (system.includes('describe the jobs they should go after')) return { summary: D.WANT.summary, reach: D.WANT.reachNote, titles: D.WANT.titles, suggestedTitles: D.WANT.suggestedTitles, keywords: D.WANT.keywords, level: 'senior', employerTypes: ['Tech company'] };
   if (system.includes('Pull the basic facts out of a job posting')) { const j = jobByText(text); return j ? { title: j.title, company: j.company, location: j.location, remote: /remote/i.test(j.location) ? 'remote' : 'onsite', pay: '', level: 'senior' } : { title: 'Senior Content Strategist', company: 'Tidewater Software', location: 'Remote', remote: 'remote', pay: '', level: 'senior' }; }
   if (system.includes('You judge whether a job fits')) {

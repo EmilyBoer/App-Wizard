@@ -327,7 +327,7 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
       f.srcdoc = r.html || '<p style="font:16px sans-serif;padding:40px">Your resume will show here once your bullet vault is built.</p>';
     } },
 
-  { id: 'tryours', ask: 'Want to try one of our designs?', help: 'Tap one to see your resume in it. Or keep yours; you can switch any time in the app.', skip: 'Keep my design',
+  { id: 'tryours', ask: 'Want to try one of our designs?', help: 'Tap one to see your resume in it. Or keep yours; you can switch any time in the app.', skip: 'Keep this design',
     body: () => '<div id="tryours" class="stack">' + working('Putting your resume in our designs…') + '</div>',
     async mount(el) {
       const box = el.querySelector('#tryours');
@@ -367,7 +367,7 @@ ${Array.from({ length: open }, (_, i) => `<div data-lslot>${pasteSlot({ text: 'l
       let pick = want.sample?.exampleId && jobs.some((j) => j.id === want.sample.exampleId) ? want.sample.exampleId : jobs[0].id;
       const kindLabel = { interviewed: 'Interviewed', reach: 'Dream job' };
       box.innerHTML = `<div class="sample-jobs" role="radiogroup" aria-label="Pick a job">${jobs.map((j) => `<button type="button" class="sample-job" role="radio" data-job="${j.id}" aria-checked="false"><b>${esc(j.title || 'Job')}</b><span>${esc(j.company || '')}</span>${kindLabel[j.kind] ? tag(kindLabel[j.kind], 'info') : ''}</button>`).join('')}</div>
-<div class="row"><button type="button" class="btn primary" data-show>Tailor my resume</button></div>
+<div class="row"><button type="button" class="btn primary" data-show>Tailor resume</button></div>
 <div id="sampleout"></div>`;
       const out = box.querySelector('#sampleout');
       const mark = () => box.querySelectorAll('[data-job]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.job === pick)));
@@ -571,7 +571,7 @@ ${titlesPanel(w)}`;
     const s = await call('settings.get');
     body.innerHTML = `<section class="card featured"><h2>Every morning at</h2><div class="row"><select id="hour" style="width:auto">${[5, 6, 7, 8, 9, 10].map((h) => `<option value="${h}" ${h === Number(s.morningHour) ? 'selected' : ''}>${h}:00 AM</option>`).join('')}</select><span class="muted">we’ll get your best</span><select id="count" style="width:auto">${[1, 2, 3, 5].map((n) => `<option ${n === Number(s.morningCount) ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="muted">matches ready to apply.</span></div><p class="tiny muted">Margo needs to be open, even in the background.</p></section>`;
     body.querySelectorAll('select').forEach((x) => (x.onchange = () => call('settings.save', { morningHour: Number(body.querySelector('#hour').value), morningCount: Number(body.querySelector('#count').value) })));
-    foot.innerHTML = `<button class="btn primary big" data-act="dash" data-busy="Getting your first matches ready…">See my matches</button><a class="btn" href="#/profile">See your choices in Profile</a>`;
+    foot.innerHTML = `<button class="btn primary big" data-act="dash" data-busy="Getting your first matches ready…">See matches</button><a class="btn" href="#/profile">See your choices in Profile</a>`;
     on(foot, { dash: (b) => act(b, async () => { document.body.classList.remove('building'); app.go('#/dashboard'); call('batch.run', { reason: 'setup' }).then(() => app.refresh()).catch(() => {}); }) });
   }
 
@@ -790,7 +790,7 @@ ${n ? `<h3>Job ${n}</h3>` : ''}
 <label class="field">${dream ? 'Paste the job description, or describe your dream job' : 'Paste the job description'}<textarea class="job-text" placeholder="${dream ? 'Paste the posting, or tell us about it: the title, the kind of company, what you’d be doing' : 'Copy and paste the whole posting'}" style="min-height:86px"></textarea></label>
 <div class="or" aria-hidden="true"><span>or</span></div>
 <div class="row"><label class="btn">Upload a file<input type="file" class="sr job-file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"></label><span class="tiny muted">PDF, Word or a screenshot of the posting</span></div>
-${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : `<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">${dream ? 'Add my dream job' : 'Add this job'}</button></div>`}</div>`;
+${n ? '<p class="small job-status" role="status" aria-live="polite"></p>' : `<div class="row"><button class="btn secondary" data-act="addjob" data-busy="Reading the job…">${dream ? 'Add dream job' : 'Add this job'}</button></div>`}</div>`;
 }
 const jobRow = (x, kind, n) => `<div class="item">${n ? `<b>Job ${n}</b>` : ''}${tag(kind === 'interviewed' ? 'Got an interview' : kind === 'reach' ? 'Aspirational' : 'Suits you', kind === 'interviewed' ? 'good' : kind === 'reach' ? 'info' : 'spark')}<div class="grow"><div>${esc(x.title || 'Job')}${x.company ? ` · ${esc(x.company)}` : ''}</div><div class="small muted">${esc([x.location, x.pay, x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ''); } catch { return ''; } })() : x.fromMemory ? 'From memory' : 'Pasted'].filter(Boolean).join(' · '))}${x.needsDetails || x.waiting ? ' · We’ll fill in the details once Claude is connected.' : ''}</div></div><button class="btn small" data-act="rmjob" data-id="${x.id}">Remove</button></div>`;
 

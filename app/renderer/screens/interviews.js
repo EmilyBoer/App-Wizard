@@ -24,7 +24,7 @@ ${big ? `<div style="text-align:center;padding:10px 16px;border-radius:12px;back
 <div class="row"><a class="btn secondary" href="#/interview/${i.id}">${i.cheat ? 'Open cheat sheet' : 'Make cheat sheet'}</a></div></div></article>`;
   on(root, {
     add: () => modal(`<h2>Add an interview</h2>
-<label class="field">Which job?<select id="tj"><option value="">Not in my tracker</option>${root.__tracker.map((t) => `<option value="${t.id}">${esc(t.title)} · ${esc(t.company)}</option>`).join('')}</select></label>
+<label class="field">Which job?<select id="tj"><option value="">Not in tracker</option>${root.__tracker.map((t) => `<option value="${t.id}">${esc(t.title)} · ${esc(t.company)}</option>`).join('')}</select></label>
 <div class="grid"><label class="field">Company<input type="text" id="ic"></label><label class="field">Role<input type="text" id="ir"></label></div>
 <div class="grid"><label class="field">Date and time<input type="datetime-local" id="id"></label><label class="field">Round<input type="text" id="iro" placeholder="First round, panel…"></label></div>
 <div class="grid"><label class="field">With<input type="text" id="iw" placeholder="Name, title"></label><label class="field">Format<select id="if"><option>Video call</option><option>Phone</option><option>In person</option></select></label></div>
@@ -119,7 +119,7 @@ function cheatPage(i, c) {
   return `<div class="page cheat-page">
 <a href="#/interviews" class="small">← Interviews</a>
 <div class="head"><div><div class="eyebrow">${esc(when(i.start))}${i.round ? ` · ${esc(i.round)}` : ''}${i.with ? ` · ${esc(i.with)}` : ''}</div><h1>${esc(i.role || 'Interview')}${i.company ? ` · ${esc(i.company)}` : ''}</h1></div>
-<div class="row"><button class="btn" data-act="edit">Edit details</button><button class="btn" data-act="practice">Practice with Margo</button><button class="btn ${c ? '' : 'primary'}" data-act="make" data-busy="Researching and writing…">${c ? 'Make it again' : 'Make my cheat sheet'}</button><button class="btn" data-act="print">Print</button></div></div>
+<div class="row"><button class="btn" data-act="edit">Edit details</button><button class="btn" data-act="practice">Practice with Margo</button><button class="btn ${c ? '' : 'primary'}" data-act="make" data-busy="Researching and writing…">${c ? 'Make it again' : 'Make cheat sheet'}</button><button class="btn" data-act="print">Print</button></div></div>
 <span data-progress="cheat" class="small muted"></span>
 ${c ? '<div class="note info"><b>There’s a fuller cheat sheet now.</b> This one uses the older, shorter format. Press <b>Make it again</b> for the new version: research on the company and the person you’re meeting, 20+ questions with answers, and more.</div>' : ''}
 ${c?.researchNote ? `<div class="note att">${esc(c.researchNote)}</div>` : ''}

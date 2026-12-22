@@ -138,21 +138,121 @@ Shape: {"text": string}`;
   return { text: next, changed: next !== text };
 }
 
+// ---------- Voice (Emily, December 22: "make the voice learner really, really smart") ----------
+// Four layers, each checkable: (1) numbers measured in code from their own writing, (2) a written
+// guide with concrete rules, (3) short passages copied word for word from what they wrote (checked
+// in code, so nothing is invented), and (4) what they changed in our drafts. Every writer gets the
+// same voice block, and drafts are measured against the numbers afterwards.
+
+const CONTRACTION = /\b\w+'(s|re|ve|ll|d|m|t)\b|\b(can't|won't|don't|isn't|aren't|didn't|doesn't|wasn't|weren't|couldn't|wouldn't|shouldn't|i'm|i've|i'll|i'd|we're|we've|it's|that's|there's|let's)\b/gi;
+const sentencesOf = (t) => String(t).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z"“(])/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 3);
+const wordsOf = (t) => String(t).toLowerCase().match(/[a-z][a-z'’-]*/g) || [];
+
+/** Measure how someone writes, in plain numbers, from their own text. */
+export function voiceStats(texts = []) {
+  const all = texts.map((t) => String(t || '').replace(/[’]/g, "'")).filter((t) => t.trim().length > 40);
+  if (!all.length) return null;
+  const sents = all.flatMap(sentencesOf);
+  const words = all.flatMap(wordsOf);
+  const n = Math.max(words.length, 1);
+  const per1k = (re) => Math.round((all.join(' ').match(re) || []).length * 1000 / n * 10) / 10;
+  const lens = sents.map((x) => x.split(/\s+/).length).sort((x, y) => x - y);
+  const paras = all.flatMap((t) => t.split(/\n\s*\n/)).map((p) => sentencesOf(p).length).filter(Boolean);
+  const openers = {};
+  for (const sx of sents) { const k = wordsOf(sx).slice(0, 2).join(' '); if (k) openers[k] = (openers[k] || 0) + 1; }
+  return {
+    words: words.length,
+    sentenceWords: lens.length ? Math.round(lens.reduce((x, y) => x + y, 0) / lens.length) : 0,
+    shortShare: lens.length ? Math.round(lens.filter((l) => l <= 10).length / lens.length * 100) : 0,
+    longShare: lens.length ? Math.round(lens.filter((l) => l >= 28).length / lens.length * 100) : 0,
+    paragraphSentences: paras.length ? Math.round(paras.reduce((x, y) => x + y, 0) / paras.length * 10) / 10 : 0,
+    contractions: per1k(CONTRACTION),
+    iPer1k: per1k(/\bI\b/g),
+    wePer1k: per1k(/\bwe\b/gi),
+    youPer1k: per1k(/\byou\b/gi),
+    exclamations: per1k(/!/g),
+    questions: per1k(/\?/g),
+    semicolons: per1k(/;/g),
+    parentheses: per1k(/\(/g),
+    openers: Object.entries(openers).filter(([, c]) => c >= 2).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k]) => k),
+  };
+}
+
+/** The stats as plain instructions a writer can follow. */
+export function statsInWords(st) {
+  if (!st || st.words < 80) return '';
+  const out = [`Their sentences average about ${st.sentenceWords} words (${st.shortShare}% are 10 words or fewer, ${st.longShare}% are 28 or more).`];
+  if (st.paragraphSentences) out.push(`Their paragraphs run about ${st.paragraphSentences} sentences.`);
+  out.push(st.contractions >= 8 ? 'They use contractions freely (I\'m, it\'s, we\'ve).' : st.contractions <= 2 ? 'They almost never use contractions.' : 'They use contractions now and then.');
+  if (st.exclamations === 0) out.push('They never use exclamation points.'); else if (st.exclamations > 3) out.push('They use the odd exclamation point.');
+  if (st.semicolons === 0) out.push('No semicolons.');
+  if (st.questions > 3) out.push('They sometimes ask a question to make a point.');
+  if (st.wePer1k > st.iPer1k) out.push('They often say "we" for team work.');
+  return out.join(' ');
+}
+
+/** Everything a writer needs to sound like them, in one block. Used by every writing prompt. */
+export function voiceBlock(voice = {}, { kind = 'letter' } = {}) {
+  const v = voice || {};
+  const ex = (v.exemplars || []).filter((e) => !kind || !e.kind || e.kind === kind || kind !== 'letter' || e.kind === 'writing').slice(0, 6);
+  const edits = (v.recentEdits || []).slice(-8);
+  return [
+    (v.guide || []).length ? `How they write:\n- ${v.guide.join('\n- ')}` : '',
+    statsInWords(kind === 'letter' && v.letterStats ? v.letterStats : v.stats),
+    v.openers ? `How they open: ${v.openers}` : '',
+    v.storyShape ? `How they tell a result: ${v.storyShape}` : '',
+    (v.signature || []).length ? `Phrases that are theirs (use one only if it fits naturally): ${v.signature.join(' | ')}` : '',
+    (v.avoid || []).length ? `Habits they avoid: ${v.avoid.join('; ')}` : '',
+    ex.length ? `Passages they really wrote. Match the rhythm, warmth and word choice; never copy their facts or sentences into this draft:\n${ex.map((e) => `"${e.text}"`).join('\n')}` : '',
+    (v.approvedLines || []).length ? `Lines they approved as sounding like them: ${v.approvedLines.slice(-5).join(' | ')}` : '',
+    edits.length ? `What they changed in our drafts (before → after). Learn the pattern:\n${edits.map((e) => `- "${e.before}" → "${e.after}"`).join('\n')}` : '',
+    `Never use: ${neverList(v).join(', ')}`,
+  ].filter(Boolean).join('\n');
+}
+
+/** Compare a draft with how they write; plain notes when it drifts. */
+export function voiceDrift(text, voice = {}) {
+  const st = voice?.letterStats || voice?.stats; const d = voiceStats([text]);
+  if (!st || st.words < 150 || !d) return [];
+  const notes = [];
+  if (d.sentenceWords > st.sentenceWords * 1.35 + 2) notes.push(`Sentences run longer than yours (about ${d.sentenceWords} words; you average ${st.sentenceWords}).`);
+  if (d.sentenceWords < st.sentenceWords * 0.65 - 2) notes.push(`Sentences are choppier than yours (about ${d.sentenceWords} words; you average ${st.sentenceWords}).`);
+  if (st.contractions >= 8 && d.contractions < 2) notes.push('No contractions, and you use them a lot.');
+  if (st.contractions <= 2 && d.contractions >= 8) notes.push('Lots of contractions, and you rarely use them.');
+  if (st.exclamations === 0 && d.exclamations > 0) notes.push('Has an exclamation point, and you never use them.');
+  if (st.semicolons === 0 && d.semicolons > 0) notes.push('Has a semicolon, and you never use them.');
+  return notes;
+}
+
 export async function voiceGuide(claude, { samples, dials, never, profile, edits = [] }) {
-  const system = `You describe how a person writes so cover letters and answers sound like them on a good day.
+  const letters = samples.filter((x) => /letter/i.test(x.kind || ''));
+  const other = samples.filter((x) => !/letter/i.test(x.kind || ''));
+  const system = `You are an editor who studies how one person writes, so letters and answers written for them sound like them on a good day, not like AI.
 ${TRUTH}
-Dials are 0 to 4: formal(0)↔relaxed(4), reserved(0)↔warm(4), serious(0)↔playful(4), short(0)↔detailed(4), modest(0)↔confident(4), plain(0)↔colorful(4). A missing dial means the middle. With no writing samples, the dials are all you have: follow them closely and keep it natural. Playful never means jokes in a cover letter; at most a light, human touch.
-Also write ONE sample sentence, first person, about a real result from their profile, in their voice.
-Shape: {"guide": ["6 to 10 short rules about their voice"], "sampleLine": string, "sampleFrom": "bullet id used"}`;
+Study their writing closely: sentence length and rhythm, how they open, how they tell a result (what first: the problem, the action or the number?), how warm or reserved they are, how they talk about other people, favorite words and turns of phrase, punctuation habits, what they never do. Cover letters show how they pitch themselves; other writing shows their natural voice. Where the two differ, say so in a rule.
+Dials are 0 to 4: formal(0)↔relaxed(4), reserved(0)↔warm(4), serious(0)↔playful(4), short(0)↔detailed(4), modest(0)↔confident(4), plain(0)↔colorful(4). A missing dial means the middle. Dials the person set override what you see. With no writing samples, the dials are all you have: follow them closely and keep it natural. Playful never means jokes in a cover letter; at most a light, human touch.
+Their edits to our drafts are the strongest signal: they show exactly what sounded wrong.
+Rules must be concrete and checkable ("Opens with the reader's problem, not with 'I'"), never vague ("Writes clearly").
+Exemplars: copy 3 to 6 short passages (1 to 3 sentences each) WORD FOR WORD from their writing that best show their voice. Do not change a single character. Prefer passages without private details.
+Write ONE sample sentence, first person, about a real result from their profile, in their voice.
+Shape: {"guide": ["8 to 12 concrete rules"], "openers": "one sentence: how they open a letter or message", "storyShape": "one sentence: how they tell a result", "signature": ["up to 5 short phrases they really use"], "avoid": ["up to 6 habits or words they never use"], "exemplars": [{"text": string, "kind": "letter|writing"}], "sampleLine": string, "sampleFrom": "bullet id used"}`;
+  const block = (list, label) => list.length ? `${label}:\n${list.map((x) => `--- ${x.name || ''}\n${String(x.text).slice(0, 6000)}`).join('\n')}` : `${label}: none`;
   const content = `Dials: ${JSON.stringify(dials)}
 Words they never use: ${never.join(', ') || 'none'}
-Their writing:
-${samples.map((s) => `---\n${s.text.slice(0, 4000)}`).join('\n')}
+${block(letters, 'Cover letters they wrote')}
+${block(other, 'Other writing (their natural voice)')}
+Measured from their writing: ${statsInWords(voiceStats(samples.map((x) => x.text))) || 'not enough writing to measure'}
 Edits they made to our drafts (before → after):
-${edits.slice(-10).map((e) => `- "${e.before}" → "${e.after}"`).join('\n') || 'none yet'}
+${edits.slice(-20).map((e) => `- "${e.before}" → "${e.after}"`).join('\n') || 'none yet'}
 Profile bullets:
 ${(profile.roles || []).flatMap((r) => (r.bullets || []).map((b) => `[${b.id}] ${r.company}: ${b.text}`)).join('\n')}`;
-  return claude.json({ system, content, maxTokens: 1500 });
+  const out = await claude.json({ system, content, maxTokens: 2500 });
+  // Exemplars must be their real words: keep only passages found verbatim (spacing aside) in a sample.
+  const flat = (t) => String(t).replace(/[’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+  const pool = samples.map((x) => flat(x.text));
+  out.exemplars = (out.exemplars || []).map((e) => (typeof e === 'string' ? { text: e } : e)).filter((e) => e?.text && e.text.length >= 25 && pool.some((p) => p.includes(flat(e.text)))).slice(0, 6);
+  out.signature = (out.signature || []).filter((ph) => pool.some((p) => p.includes(flat(ph)))).slice(0, 5);
+  return out;
 }
 
 // ---------- What you want ----------
@@ -226,9 +326,8 @@ Shape: {"summary": string, "roles": [{"roleId": string, "title": string, "bullet
   const content = `Job: ${job.title} at ${job.company}
 ${String(job.description || '').slice(0, 8000)}
 Match notes: ${JSON.stringify(match || {})}
-Voice: ${(voice.guide || []).join(' ')}
-Words never to use: ${neverList(voice).join(', ')}
-Past edits (before → after): ${edits.slice(-12).map((e) => `"${e.before}" → "${e.after}"`).join(' | ') || 'none'}
+Voice (for the summary and any rewording):
+${voiceBlock({ ...voice, recentEdits: edits }, { kind: 'writing' })}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
   const draft = await claude.json({ system, content, maxTokens: 5000, temperature: 0.2 });
   return verifyResume(draft, profile, voice);
@@ -296,13 +395,22 @@ Shape: {"greeting": "Dear Hiring Team,", "paragraphs": [string], "closing": "Tha
   const content = `Job: ${job.title} at ${job.company}
 ${String(job.description || '').slice(0, 7000)}
 Why it fits: ${match?.why || ''}
-Voice guide: ${(voice.guide || []).join(' ')}
-Never use: ${neverList(voice).join(', ')}
-Lines they approved as sounding like them: ${(voice.approvedLines || []).slice(-5).join(' | ')}
+Their voice:
+${voiceBlock(voice, { kind: 'letter' })}
 What they want: ${want?.summary || ''}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
-  const draft = await claude.json({ system, content, maxTokens: 2500, temperature: 0.5 });
-  return verifyLetter(draft, profile, voice);
+  let draft = await claude.json({ system, content, maxTokens: 2500, temperature: 0.5 });
+  // Sound check: if the draft drifts from how they write, one pass to bring it back. Facts stay exactly as they are.
+  const drift = voiceDrift((draft.paragraphs || []).join('\n\n'), voice);
+  if (drift.length) {
+    try {
+      const fixed = await claude.json({ system: `You edit one cover letter so it sounds like its writer. Change rhythm and wording only. Keep every fact, number, name and the facts used exactly as they are. ${STYLE}\nShape: {"paragraphs": [string]}`, content: `What's off: ${drift.join(' ')}\nTheir voice:\n${voiceBlock(voice, { kind: 'letter' })}\nLetter:\n${(draft.paragraphs || []).join('\n\n')}`, maxTokens: 2000, temperature: 0.3 });
+      if ((fixed.paragraphs || []).length) draft = { ...draft, paragraphs: fixed.paragraphs };
+    } catch {}
+  }
+  const out = verifyLetter(draft, profile, voice);
+  out.voiceNotes = voiceDrift(out.paragraphs.join('\n\n'), voice);
+  return out;
 }
 
 export function verifyLetter(draft, profile, voice = {}) {
@@ -377,7 +485,8 @@ Research notes:
 ${String(research || 'none').slice(0, 12000)}
 What they sent this employer:
 ${sent || 'nothing on file'}
-Their voice: ${(voice?.guide || []).join(' ')}
+Their voice:
+${voiceBlock(voice || {}, { kind: 'writing' })}
 Their saved answers: ${answers.filter((a) => a.answer).map((a) => `${a.question}: ${a.answer}`).join(' | ') || 'none'}
 Their pay floor: ${want?.payFloor || 'not set'}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
@@ -496,7 +605,8 @@ Shape: {"needsYou": false, "answer": string, "from": ["bullet id"]} or {"needsYo
   const content = `Question: ${question}
 Saved answers they approved: ${answers.map((a) => `Q: ${a.question} A: ${a.answer}`).join('\n') || 'none'}
 Job: ${job ? `${job.title} at ${job.company}` : 'unknown'}
-Voice: ${(voice.guide || []).join(' ')}
+Their voice:
+${voiceBlock(voice, { kind: 'writing' })}
 Profile: ${JSON.stringify(slimProfile(profile))}`;
   return claude.json({ system, content, maxTokens: 1000 });
 }
@@ -596,7 +706,7 @@ export async function compareDesign(claude, { file, docx, fonts, colors, current
 export async function writeSummary(claude, { profile, voice }) {
   const system = `Write the 2 to 3 sentence summary at the top of this person's resume, in their voice.
 Use only facts from their work history below: their real titles, kinds of work, employers' fields and results. Never add a skill, number, title or claim that isn't there. No buzzwords ("results-driven", "passionate", "dynamic"), no "I am a". Plain, specific, confident.
-${(voice?.guide || []).length ? `How they write: ${voice.guide.join(' ')}` : ''}${(voice?.never || []).length ? `\nNever use: ${voice.never.join(', ')}` : ''}
+${voice ? voiceBlock(voice, { kind: 'writing' }) : ''}
 Shape: {"summary": string}`;
   const out = await claude.json({ system, content: `Work history:\n${JSON.stringify(slimProfile(profile)).slice(0, 12000)}`, maxTokens: 400 });
   let text = String(out.summary || '').trim().replace(/\s*[—–]\s*/g, ', ');

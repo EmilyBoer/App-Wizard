@@ -336,7 +336,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const p = store().get('profile');
       if (!p.roles.length) throw new UserError('Add your work history first.');
       if (!replace && p.summary) return p.summary;
-      const text = await ai.writeSummary(claude(), { profile: p, voice: store().get('voice') });
+      const text = await ai.writeSummary(claude(), { profile: p, voice: voiceNow() });
       if (!text) throw new UserError('We couldn’t write a summary from your history yet. Write your own here.');
       store().update('profile', (x) => { x.summary = text; x.summaryApproved = false; x.summaryWritten = now().toISOString(); });
       return text;
@@ -364,18 +364,24 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (prepared.problem) throw new UserError(prepared.problem);
       if (!prepared.text && !claudeReady()) throw new UserError('We can read Word and text files now. For a PDF or screenshot, paste the text instead, or add it later in Documents.');
       const text = prepared.text || (await ai.readMaterial(claude(), prepared)).text;
-      store().update('voice', (v) => { v.samples.push({ id: id('s_'), name: file.name, text, kind }); });
+      store().update('voice', (v) => { v.samples.push({ id: id('s_'), name: file.name, text, kind }); v.stale = true; });
       return true;
     },
-    'voice.addSample': ({ text, name, kind = 'writing' }) => store().update('voice', (v) => { v.samples.push({ id: id('s_'), name: name || 'Pasted writing', text, kind }); }),
-    'voice.removeSample': ({ id: sid }) => store().update('voice', (v) => { v.samples = v.samples.filter((s) => s.id !== sid); }),
+    'voice.addSample': ({ text, name, kind = 'writing' }) => store().update('voice', (v) => { v.samples.push({ id: id('s_'), name: name || 'Pasted writing', text, kind }); v.stale = true; }),
+    'voice.removeSample': ({ id: sid }) => store().update('voice', (v) => { v.samples = v.samples.filter((s) => s.id !== sid); v.stale = true; }),
     'voice.save': (patch) => store().update('voice', (v) => { if (patch.dials) v.dials = { ...v.dials, ...patch.dials }; if (patch.never) v.never = patch.never; }),
     'voice.generate': async () => {
       const v = store().get('voice');
       // No writing samples? Learn from how their resume is written.
       const samples = v.samples.length ? v.samples : store().get('materials').list.filter((m) => m.kind === 'resume' && m.text).slice(0, 4).map((m) => ({ name: m.name, text: m.text }));
-      const out = await ai.voiceGuide(claude(), { samples, dials: v.dials, never: v.never, profile: store().get('profile'), edits: writingEdits(store().get('learning')) });
-      return store().update('voice', (x) => { x.guide = out.guide || []; x.sampleLine = out.sampleLine; x.sampleRating = null; });
+      const edits = writingEdits(store().get('learning'));
+      const out = await ai.voiceGuide(claude(), { samples, dials: v.dials, never: v.never, profile: store().get('profile'), edits });
+      const letters = samples.filter((x) => /letter/i.test(x.kind || '')).map((x) => x.text);
+      return store().update('voice', (x) => {
+        Object.assign(x, { guide: out.guide || [], openers: out.openers || '', storyShape: out.storyShape || '', signature: out.signature || [], avoid: out.avoid || [], exemplars: out.exemplars || [],
+          stats: ai.voiceStats(samples.map((y) => y.text)), letterStats: letters.length ? ai.voiceStats(letters) : null,
+          sampleLine: out.sampleLine, sampleRating: null, learnedAt: new Date().toISOString(), learnedFrom: { samples: samples.length, edits: edits.length }, stale: false });
+      });
     },
     'voice.rate': ({ rating, note }) => store().update('voice', (v) => {
       v.sampleRating = rating;
@@ -915,7 +921,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const j = jobById(jobId);
       if (!j.description) throw new UserError("We need the job's description first. Paste it on the job page.");
       const s = store();
-      const profile = s.get('profile'), want = s.get('want'), voice = s.get('voice'), design = s.get('design');
+      if (s.get('voice').stale && claudeReady()) { progress('docs', 'Learning your voice…'); try { await methods['voice.generate'](); } catch {} }
+      const profile = s.get('profile'), want = s.get('want'), voice = voiceNow(), design = s.get('design');
       if (!profile.roles.length) throw new UserError('Finish Your experience in setup first.');
       const c = claude();
       progress('docs', 'Checking the fit…');
@@ -952,7 +959,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
         progress('docs', 'Reading the job…');
         const match = await ai.explainMatch(claude(), { profile, want: s.get('want'), job, rules: s.get('learning').rules.filter((r) => r.active !== false) });
         progress('docs', 'Tailoring your resume…');
-        data = await ai.tailorResume(claude(), { profile, want: s.get('want'), voice: s.get('voice'), job, match, edits: writingEdits(s.get('learning')), limits: { yearsBack: s.get('design').yearsBack } });
+        data = await ai.tailorResume(claude(), { profile, want: s.get('want'), voice: voiceNow(), job, match, edits: writingEdits(s.get('learning')), limits: { yearsBack: s.get('design').yearsBack } });
         s.update('want', (w) => { w.sample = { exampleId, data, at: now().toISOString() }; });
       }
       return { html: resumeHtml(data, s.get('design')), title: x.title, company: x.company };
@@ -971,6 +978,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       } else { const i = Number(p); before = d.data.paragraphs[i]; d.data.paragraphs[i] = text; }
       d.edited = true; saveDoc(d);
       const l = store().get('learning'); learnFromEdit(l, { before, after: text, docType: d.kind, bulletId }); store().set('learning', l);
+      // Every 5 new edits, relearn the voice before the next draft (they're the strongest signal).
+      if (writingEdits(l).length - (store().get('voice').learnedFrom?.edits || 0) >= 5) store().update('voice', (v) => { v.stale = true; });
       return { html: renderDoc(d), offerProfile: d.kind === 'resume' && bulletId ? { bulletId, text } : null };
     },
     'docs.check': ({ id: did, extracted, pages }) => {
@@ -1105,7 +1114,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       const sent = [r && `Resume:\n${r.data.summary || ''}\n${(r.data.roles || []).map((ro) => `${ro.title || ''}, ${ro.company || ''}: ${(ro.bullets || []).map((b) => b.text).join(' ')}`).join('\n')}`, l && `Cover letter:\n${(l.data.paragraphs || []).join('\n')}`].filter(Boolean).join('\n\n');
       const earlier = s.get('interviews').list.filter((x) => x.id !== iid && x.trackerId && x.trackerId === iv.trackerId && (!iv.start || !x.start || x.start < iv.start)).map((x) => ({ date: x.start ? x.start.slice(0, 10) : '', round: x.round, with: x.with, notes: x.notes }));
       const interview = { round: iv.round, with: iv.with, about: iv.about, format: iv.format, start: iv.start, end: iv.end, theirTimezone: iv.theirTz };
-      const cheat = await ai.cheatSheet(claude(), { profile: s.get('profile'), job: { ...job, pay: job.pay ? payLabel(job.pay) : '' }, interview, research: research.text, voice: s.get('voice'), answers: s.get('answers').list, sent, earlier, want: s.get('want'), companySite: iv.companySite }, { onStep: (m) => progress('cheat', m) });
+      const cheat = await ai.cheatSheet(claude(), { profile: s.get('profile'), job: { ...job, pay: job.pay ? payLabel(job.pay) : '' }, interview, research: research.text, voice: voiceNow(), answers: s.get('answers').list, sent, earlier, want: s.get('want'), companySite: iv.companySite }, { onStep: (m) => progress('cheat', m) });
       if (!cheat.researchNote && research.note && !cheat.sources?.length) cheat.researchNote = research.note;
       cheat.posted = { pay: job.pay ? payLabel(job.pay) : '', url: job.url || entry?.url || '', location: job.location || '' };
       cheat.at = now().toISOString();
@@ -1179,7 +1188,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       if (hit) return { needsYou: false, answer: hit.answer, saved: true };
       const fill = methods['ext.fill']({ url });
       const job = fill.job ? s.get('jobs').list.find((j) => j.company === fill.job.company && j.title === fill.job.title) : null;
-      return ai.draftAnswer(claude(), { question, profile: s.get('profile'), voice: s.get('voice'), job, answers: saved });
+      return ai.draftAnswer(claude(), { question, profile: s.get('profile'), voice: voiceNow(), job, answers: saved });
     },
     'ext.submitted': ({ trackerId }) => trackerId ? methods['tracker.status']({ id: trackerId, status: 'applied', note: 'Filled with the extension' }) : null,
   };
@@ -1275,6 +1284,8 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     });
     return added;
   }
+  // The voice every writer gets: what we learned, plus their latest edits to our drafts.
+  const voiceNow = () => ({ ...store().get('voice'), recentEdits: writingEdits(store().get('learning')).slice(-8) });
   const docById = (did) => { const d = store().get('documents').list.find((x) => x.id === did); if (!d) throw new UserError('Document not found.'); return d; };
   const saveDoc = (d) => store().update('documents', (x) => { const i = x.list.findIndex((y) => y.id === d.id); if (i >= 0) x.list[i] = d; });
   const renderDoc = (d) => {

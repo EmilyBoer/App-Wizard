@@ -137,7 +137,7 @@ async function experience(ctx) {
     const c = p.contact || {};
     el.innerHTML = `${ctx.head('Here’s what we found. Is it right?', 'We put your files together into one work history. Settle anything that doesn’t match, and say yes to anything we found that’s true.')}
 <div class="note good"><b>Our promise:</b> everything we write for you comes from this page. We reword and reorder; we never invent jobs, dates, numbers or skills.</div>
-${!p.roles.length ? `<div class="empty"><h2>No work history yet</h2><p class="muted">Add files on the last step, or add your roles by hand.</p><div class="row"><a class="btn secondary" href="#/setup/2">Add files</a><button class="btn" data-act="addrole">Add a role</button><button class="btn" data-act="rebuild" data-busy="Building…">Build from my files</button></div></div>` : ''}
+${!p.roles.length ? `<div class="empty"><h2>No work history yet</h2><p class="muted">Add files on the last step, or add your roles by hand.</p><div class="row"><a class="btn secondary" href="#/setup/2">Add files</a><button class="btn" data-act="addrole">Add a role</button><button class="btn" data-act="rebuild" data-busy="Building…">Build from files</button></div></div>` : ''}
 ${conflicts.length ? `<section class="card featured"><h2>${conflicts.length} thing${conflicts.length > 1 ? 's' : ''} to settle</h2><p class="muted">Your files don’t agree. Pick what’s true.</p>
 ${conflicts.map((k) => `<div class="stack-s" data-conflict="${k.id}"><b class="small">${esc(k.label)}</b><div class="row">${k.options.map((o, i) => radio(k.id, o.value, o.value, i === 0)).join('')}<label class="radio"><input type="radio" name="${k.id}" value="__other">Something else</label><input type="text" class="hidden" placeholder="Type it" style="width:200px"><button class="btn small secondary" data-act="settle" data-id="${k.id}">Save</button></div></div>`).join('')}</section>` : ''}
 ${under.length ? `<section class="card"><h2>We think you might be underselling these</h2><p class="muted">Found in your other files but not on your resume. Is each one true?</p>
@@ -213,9 +213,10 @@ ${v.samples.map((s) => `<div class="row">${tag('Added', 'good')}<span class="gro
 ${v.sampleLine ? `<p class="muted">A line we wrote from your experience, in your voice.</p><blockquote style="margin:0;padding:16px 20px;border-left:4px solid var(--spark);background:var(--panel);border-radius:8px;font-size:18px;line-height:28px">${esc(v.sampleLine)}</blockquote>
 ${v.sampleRating ? `<div class="note ${v.sampleRating === 'yes' ? 'good' : 'muted'}">${v.sampleRating === 'yes' ? 'Great. We’ll write like this.' : 'Thanks. We’ve noted what to change.'}</div>` : ''}
 <div class="row"><button class="btn secondary" data-act="rate" data-r="yes">Sounds like me</button><button class="btn" data-act="close">Close, but…</button><button class="btn" data-act="regen" data-busy="Writing…">Not me, try again</button></div>
-<details><summary class="small">What we learned about your voice</summary><ul class="small">${(v.guide || []).map((g) => `<li>${esc(g)}</li>`).join('')}</ul></details>`
+`
     : `<p class="muted">When your samples and dials are set, we’ll write a line for you to check.</p><button class="btn secondary" data-act="regen" data-busy="Writing…" style="align-self:flex-start">Write a sample line</button>`}
 </section>
+${(v.guide || []).length ? learnedVoice(v) : ''}
 ${ctx.foot()}`;
     el.querySelectorAll('[data-dial]').forEach((r) => (r.onchange = () => call('voice.save', { dials: { [r.dataset.dial]: Number(r.value) } })));
     const w = el.querySelector('#word'); w.onkeydown = async (e) => { if (e.key === 'Enter' && w.value.trim()) { await call('voice.save', { never: [...v.never, w.value.trim().toLowerCase()] }); paint(); } };
@@ -342,7 +343,7 @@ async function rateJobs(ctx) {
     const current = jobs.find((j) => !j.rated);
     const bar = Array.from({ length: 10 }, (_, i) => `<span class="${jobs[i]?.rated || (jobs[i] && jobs[i] === current ? 'now' : '')}"></span>`).join('');
     el.innerHTML = `${ctx.head('Rate 10 real jobs.', 'We found these with what you’ve told us. Your yes and no answers teach us what fits before your first morning.')}
-${!jobs.length ? `<div class="empty"><h2>Let’s find your first jobs</h2><p class="muted">We’ll check your job sites now.</p><button class="btn primary" data-act="fetch" data-busy="Checking your job sites…">Find my jobs</button><span data-progress="jobs" class="small muted"></span></div>` : `
+${!jobs.length ? `<div class="empty"><h2>Let’s find your first jobs</h2><p class="muted">We’ll check your job sites now.</p><button class="btn primary" data-act="fetch" data-busy="Checking your job sites…">Find jobs</button><span data-progress="jobs" class="small muted"></span></div>` : `
 <div class="stack-s"><div class="row"><b>${rated.length} of ${Math.min(10, jobs.length)}</b><span class="small muted">Every job here is live: we checked it’s open today.</span></div><div class="progress">${bar}</div></div>
 ${rated.slice(-2).map((j) => jobCard(j)).join('')}
 ${current ? jobCard(current, true, pendingNo === current.id) : '<div class="note good">All rated. Nice work.</div>'}
@@ -390,7 +391,7 @@ async function allSet(ctx) {
 <div class="card tight">${sparkle(18)}<b>Apply in your browser</b><span class="small muted">The Margo extension fills in forms. You check and press submit. <a href="#/help/extension">Set it up</a></span></div>
 <div class="card tight">${sparkle(18)}<b>Keep teaching it</b><span class="small muted">Every yes, no and edit makes it smarter. ${o.learning.rules} rule${o.learning.rules === 1 ? '' : 's'} learned so far.</span></div>
 </div>
-<div class="foot"><button class="btn" data-act="back">Back</button><button class="btn primary big" data-act="finish" data-busy="Getting your first applications ready…">Go to my Journey</button><button class="btn" data-act="batch" data-busy="Working…">Get my first applications ready now</button><span data-progress class="small muted"></span></div>`;
+<div class="foot"><button class="btn" data-act="back">Back</button><button class="btn primary big" data-act="finish" data-busy="Getting your first applications ready…">Go to Journey</button><button class="btn" data-act="batch" data-busy="Working…">Get the first applications ready now</button><span data-progress class="small muted"></span></div>`;
   const save = () => call('settings.save', { morningHour: Number(el.querySelector('#hour').value), morningCount: Number(el.querySelector('#count').value), morningOn: el.querySelector('#mon').checked });
   el.querySelectorAll('select, input').forEach((i) => (i.onchange = save));
   on(el, {
@@ -401,3 +402,24 @@ async function allSet(ctx) {
 
 export { STEPS };
 void working;
+
+// What we learned about their voice, all of it visible (Emily, December 22: a really smart voice learner).
+function learnedVoice(v) {
+  const st = v.stats;
+  const nums = st && st.words >= 80 ? [
+    [`${st.sentenceWords}`, 'words in a typical sentence'],
+    [`${st.paragraphSentences || '–'}`, 'sentences in a paragraph'],
+    [st.contractions >= 8 ? 'Often' : st.contractions <= 2 ? 'Rarely' : 'Sometimes', 'contractions (I’m, it’s)'],
+    [st.exclamations === 0 ? 'Never' : st.exclamations > 3 ? 'Sometimes' : 'Rarely', 'exclamation points'],
+  ] : [];
+  const when = v.learnedAt ? new Date(v.learnedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  return `<section class="card voice-learned"><h2>What we learned about your voice</h2>
+${v.learnedFrom ? `<p class="small muted">From ${v.learnedFrom.samples} piece${v.learnedFrom.samples === 1 ? '' : 's'} of your writing${v.learnedFrom?.edits ? ` and ${v.learnedFrom.edits} edit${v.learnedFrom.edits === 1 ? '' : 's'} you made to our drafts` : ''}${when ? `, ${when}` : ''}. Every edit you make teaches us more; we relearn after every five.</p>` : '<p class="small muted">Every edit you make teaches us more; we relearn after every five.</p>'}
+${nums.length ? `<div class="voice-nums">${nums.map(([n, l]) => `<div><b>${esc(n)}</b><span class="small muted">${esc(l)}</span></div>`).join('')}</div>` : ''}
+<h3>How you write</h3><ul class="small">${v.guide.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>
+${v.openers || v.storyShape ? `<p class="small">${v.openers ? `<b>How you open:</b> ${esc(v.openers)} ` : ''}${v.storyShape ? `<b>How you tell a result:</b> ${esc(v.storyShape)}` : ''}</p>` : ''}
+${(v.signature || []).length ? `<h3>Phrases that are yours</h3><div class="row">${v.signature.map((x) => tag(x, 'muted')).join('')}</div>` : ''}
+${(v.avoid || []).length ? `<h3>What you don’t do</h3><ul class="small">${v.avoid.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+${(v.exemplars || []).length ? `<h3>Your words we learn from</h3><p class="tiny muted">Copied exactly from your writing. We match the rhythm, never the content.</p>${v.exemplars.map((e) => `<blockquote class="voice-ex">${esc(e.text)}</blockquote>`).join('')}` : ''}
+</section>`;
+}

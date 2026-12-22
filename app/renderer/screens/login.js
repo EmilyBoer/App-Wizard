@@ -48,7 +48,7 @@ export async function render(root, _params, app) {
       <label class="field">Password<input type="password" name="password" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}" required minlength="8">${mode === 'create' ? '<span class="tiny muted" style="font-weight:400">At least 8 characters.</span>' : ''}</label>
       ${mode === 'login' ? '<button type="button" class="btn link small" data-mode="forgot" style="align-self:flex-start">Forgot your password?</button>' : ''}`;
   };
-  const submitLabel = { waitlist: 'Join the waitlist', login: 'Log in', create: 'Create my account', forgot: 'Send the reset link', reset: 'Save and log in' };
+  const submitLabel = { waitlist: 'Join the waitlist', login: 'Log in', create: 'Create account', forgot: 'Send the reset link', reset: 'Save and log in' };
 
   const paint = () => {
     const withLinkedIn = status.linkedin && (mode === 'login' || mode === 'create');

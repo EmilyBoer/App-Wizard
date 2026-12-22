@@ -13,7 +13,7 @@ export async function render(root, params, app, name) {
     root.innerHTML = `<div class="page">
 <div class="head"><div><h1>Documents</h1><p class="muted">Every resume and cover letter we made for you, and every file you’ve given us.</p></div></div>
 <details class="fold" data-fold="made" ${isOpen('made') ? 'open' : ''}><summary><h2>Made by Margo</h2><span class="muted small">${docs.length} document${docs.length === 1 ? '' : 's'}</span></summary><div class="stack">
-${!docs.length ? '<div class="empty"><b>Nothing yet.</b><span class="muted small">Open a job and press Draft my application, or we’ll get it ready in the morning.</span></div>' : `
+${!docs.length ? '<div class="empty"><b>Nothing yet.</b><span class="muted small">Open a job and press Draft application, or we’ll get it ready in the morning.</span></div>' : `
 <div class="list doc-list made-list"><div class="made-row doc-head" aria-hidden="true"><span>Job</span><span>Resume</span><span>Cover letter</span><span></span></div>${[...byJob.entries()].map(([jobId, ds]) => {
   // Emily, December 20: less crowded. One row per job; the newest resume and letter each in their own column, status in plain words.
   const latest = (k) => ds.filter((d) => d.kind === k).sort((x, y) => y.version - x.version)[0];
@@ -22,7 +22,7 @@ ${!docs.length ? '<div class="empty"><b>Nothing yet.</b><span class="muted small
 }).join('')}</div>`}
 </div></details>
 <details class="fold" data-fold="files" ${isOpen('files') ? 'open' : ''}><summary><h2>Your files</h2><span class="muted small">${st.materials.length} file${st.materials.length === 1 ? '' : 's'}</span></summary><div class="stack">
-${st.profileStale ? '<div class="row"><button class="btn primary" data-act="rebuild" data-busy="Reading your new files…">Update my profile from new files</button></div>' : ''}
+${st.profileStale ? '<div class="row"><button class="btn primary" data-act="rebuild" data-busy="Reading your new files…">Update profile from new files</button></div>' : ''}
 <p class="muted small">Add anything that helps Margo know you better: newer resumes, reviews, work samples, things you’ve written. The more it knows, the better your matches and documents.</p>
 <section class="drop" id="drop" style="padding:20px"><div class="row"><b>Drop files here</b><label class="btn secondary">Choose files<input type="file" multiple class="sr" id="files" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"></label><button class="btn" data-act="paste">Paste text</button></div><div data-progress="materials" class="small muted" aria-live="polite"></div></section>
 ${st.materials.length ? `<div class="list doc-list"><div class="doc-row doc-head" aria-hidden="true"><span>File</span><span>What it is</span><span></span></div>${st.materials.map((m) => { const [, , note] = KIND[m.kind] || KIND.other; return `<div class="doc-row"><div class="doc-file"><b>${esc(m.name)}</b><span class="small muted">${esc(m.problem || [m.summary, note].filter(Boolean).join('. ').replace(/\.\./g, '.'))}</span></div><div class="doc-kind">${m.problem ? tag('Can’t read', 'alert') : tag((KIND[m.kind] || KIND.other)[0], 'muted')}</div><div class="doc-act"><button class="btn small" data-act="rm" data-id="${m.id}">Remove</button></div></div>`; }).join('')}</div>` : ''}
@@ -59,6 +59,7 @@ async function viewer(root, docId, app) {
 <aside class="side stack">
   ${isResume ? `<section class="card tight"><h3>New wordings</h3><p class="small muted">See which lines are new wording and which came straight from your library. Approved wordings are saved for future resumes.</p><button class="btn small secondary" data-act="review" style="align-self:flex-start">Review lines</button></section>` : ''}
   ${isResume ? `<section class="card tight"><h3>Jobs and work on this resume</h3><p class="small muted">Swap jobs in or out, and pick which of your lines each one shows.</p><button class="btn small secondary" data-act="content">Choose jobs and lines</button></section>` : ''}
+  ${!isResume && Array.isArray(doc.data?.voiceNotes) ? `<section class="card tight"><h3>Sounds like you?</h3>${doc.data.voiceNotes.length ? `<ul class="small" style="margin:0;padding-left:18px">${doc.data.voiceNotes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><p class="tiny muted">Edit any line and we learn from it.</p>` : '<p class="small muted">We measured it against your own writing: sentence length, contractions and punctuation all match how you write.</p>'}</section>` : ''}
   <section class="card quiet tight"><h3>Edit a line</h3><p class="small muted">Click any line in the ${isResume ? 'resume' : 'letter'} to change it. Your edits teach Margo how you like things written.</p></section>
   ${(doc.checks || []).length ? `<section class="card tight"><h3>We checked it</h3><ul class="small" style="margin:0;padding-left:18px">${doc.checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>` : `<section class="card tight"><h3>We checked it</h3><p class="small">Every ${isResume ? 'line' : 'fact'} comes from your profile. Numbers match.</p></section>`}
   ${isResume && (doc.cuts || []).length ? `<section class="card tight"><h3>To fit ${limits.maxPages === 1 ? 'one page' : '1½ pages'}, we cut</h3><ul class="small" style="margin:0;padding-left:18px">${doc.cuts.map((c) => `<li>${esc(c)}</li>`).join('')}</ul><button class="btn small" data-act="uncut">Put everything back</button></section>` : ''}
@@ -124,7 +125,7 @@ ${lib ? `<p class="small muted">${lib} line${lib === 1 ? '' : 's'} straight from
 ${nw.map((l) => `<div class="card tight rv-line ${l.decision || ''}" data-path="${l.path}"><div class="row between"><span class="tag ${l.decision === 'approved' ? 'good' : l.decision === 'rejected' ? 'muted' : 'info'}">${l.decision === 'approved' ? 'Approved' : l.decision === 'rejected' ? 'Using your original' : 'New wording'}</span></div>
 <div class="rv-new">${esc(l.text)}</div><div class="small muted"><b>Your original:</b> ${esc(l.original)}</div>
 <div class="rv-edit hidden"><textarea rows="3">${esc(l.text)}</textarea></div>
-<div class="row"><button class="btn small secondary" data-rv="approve">Approve</button><button class="btn small" data-rv="edit">Edit</button><button class="btn small" data-rv="reject">Use my original</button></div></div>`).join('')}</section>`; }).join('') || '<p class="muted">Every line came straight from your library. Nothing new to review.</p>';
+<div class="row"><button class="btn small secondary" data-rv="approve">Approve</button><button class="btn small" data-rv="edit">Edit</button><button class="btn small" data-rv="reject">Use the original</button></div></div>`).join('')}</section>`; }).join('') || '<p class="muted">Every line came straight from your library. Nothing new to review.</p>';
       };
       draw(r);
       box.addEventListener('click', async (e) => {
