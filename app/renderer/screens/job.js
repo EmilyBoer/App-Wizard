@@ -51,10 +51,12 @@ export async function render(root, [jobId, then], app) {
     const met = must.filter((x) => x.fit !== 'gap').length;
     const off = /off|pivot|step down/i.test(m.direction?.label || '');
     // Emily, December 22: one scale everywhere (Strong, Medium, Partial fit), and "Overall fit" first.
-    const FITW = { strong: 'Strong fit', medium: 'Medium fit', partial: 'Partial fit' };
-    const overall = off || (must.length && met / must.length < 0.5) ? 'partial' : m.qualified?.ok && m.practical?.ok && !/adjacent/i.test(m.direction?.label || '') ? 'strong' : 'medium';
-    const dir = { core: 'strong', adjacent: 'medium', off: 'partial' }[String(m.direction?.label || '').toLowerCase()] || 'medium';
-    const mis = { love: 'strong', fine: 'medium', neutral: 'medium', avoid: 'partial' }[String(m.mission?.label || '').toLowerCase()] || 'medium';
+    const FITW = { strong: 'Strong fit', medium: 'Medium fit', partial: 'Partial fit', low: 'Low fit' };
+    // Emily, December 23: 1 of 7 is a low fit. Under a third of the must-haves is Low; under half, or the wrong kind of work, is Partial.
+    const share = must.length ? met / must.length : 1;
+    const overall = share < 1 / 3 ? 'low' : off || share < 0.5 ? 'partial' : m.qualified?.ok && m.practical?.ok && !/adjacent/i.test(m.direction?.label || '') ? 'strong' : 'medium';
+    const dir = { core: 'strong', adjacent: 'medium', off: 'low' }[String(m.direction?.label || '').toLowerCase()] || 'medium';
+    const mis = { love: 'strong', fine: 'medium', neutral: 'medium', avoid: 'low' }[String(m.mission?.label || '').toLowerCase()] || 'medium';
     const prac = m.practical?.ok ? 'strong' : 'partial';
     return `<div class="fit-card">
     <div class="fit-top"><p>${esc(m.why)}</p></div>
