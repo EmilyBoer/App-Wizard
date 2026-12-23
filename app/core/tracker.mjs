@@ -38,6 +38,12 @@ export function setStatus(tracker, entryId, status, note) {
     const due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     e.followUps.push({ id: id('f_'), due, note: 'Follow up if you haven’t heard back.', done: false });
   }
+  // Interviewing means they applied. If they skipped marking it, record that it was sent (date unknown),
+  // so the journey never jumps from Ready to apply straight to Interviewing (Emily, December 23).
+  if (['interviewing', 'offer', 'negotiating'].includes(status) && !e.dateApplied && !e.history.some((h) => h.status === 'applied')) {
+    e.history.push({ at, status: 'applied', note: 'Sent (date not recorded)' });
+    e.appliedUnknown = true;
+  }
   e.history.push({ at, status, note: note || '' });
   return e;
 }
