@@ -1277,3 +1277,13 @@ html .modal .pick-job .pick-lines label.radio + label.radio { border-top: 1px so
 @media (max-width: 700px) { .ext-row { grid-template-columns: 1fr; padding: 14px 16px; } .ext-step { padding: 16px; } }
 .ext-step > div > .btn { align-self: flex-start; }
 .job-acts { flex-wrap: wrap; row-gap: 8px; }
+/* Where the application stands (December 23). */
+.app-state { display: flex; flex-direction: column; gap: 10px; }
+.app-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.app-steps li { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; border: 1px solid var(--mist); background: var(--paper-white, #fff); font-size: 14px; color: var(--plum); }
+.app-steps li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--mist); }
+.app-steps li.done { color: var(--plum-night); } .app-steps li.done span { background: var(--plum-night); color: #fff; border-color: var(--plum-night); }
+.app-steps li.now { color: var(--plum-night); font-weight: 600; border-color: var(--plum-night); } .app-steps li.now span { background: var(--pink); border-color: var(--plum-night); }
+.app-state > p { margin: 0; }
+.app-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 14px 18px; border-radius: 16px; background: var(--paper-white, #fff); border: 1px solid var(--plum-night); color: var(--plum-night); }
+.doc-row .doc-kind { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

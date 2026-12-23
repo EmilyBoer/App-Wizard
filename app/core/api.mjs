@@ -921,6 +921,13 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'tracker.list': () => ({ list: store().get('tracker').list, statuses: STATUSES, labels: STATUS_LABEL }),
     'tracker.add': ({ jobId }) => { const t = store().get('tracker'); const j = jobById(jobId); const r = addToTracker(t, j, { status: 'saved', fit: j.match }); store().set('tracker', t); return r; },
     'tracker.addManual': (f) => { const t = store().get('tracker'); const r = addToTracker(t, { ...f, source: 'manual' }, { status: f.status || 'applied' }); if (f.status === 'applied') setStatus(t, r.entry.id, 'applied'); store().set('tracker', t); return r; },
+    // They opened the application form (Emily, December 23: tell "applied" apart from "still has to fill it in").
+    'tracker.opened': ({ jobId }) => {
+      const t = store().get('tracker'); const j = jobById(jobId);
+      const e = findDuplicate(t, j) || addToTracker(t, j, { status: 'ready', fit: j.match }).entry;
+      e.openedAt = now().toISOString(); (e.history ||= []).push({ at: e.openedAt, status: e.status, note: 'Opened the application' });
+      store().set('tracker', t); return e;
+    },
     'tracker.status': ({ id: tid, status, note }) => {
       const t = store().get('tracker'); const e = setStatus(t, tid, status, note); store().set('tracker', t);
       if (['applied', 'interviewing', 'offer', 'negotiating'].includes(status)) { const l = store().get('learning'); recordEvent(l, { type: 'job', value: status === 'applied' ? 'applied' : 'interview', title: e.title, company: e.company }); store().set('learning', l); }

@@ -22,18 +22,19 @@ export async function render(root, [jobId, then], app) {
   <div class="grid"><input type="text" id="tt" value="${esc(j.title)}" placeholder="Title"><input type="text" id="tc" value="${esc(j.company)}" placeholder="Company"><input type="text" id="tl" value="${esc(j.location || '')}" placeholder="Location"></div><textarea id="td" style="min-height:180px"></textarea><button class="btn primary" data-act="settext" style="align-self:flex-start">Save</button></section>` : ''}
 
   ${j.description ? `<section class="stack"><h2>Your application</h2>
+  ${appState(t, resume)}
   <div class="app-cards">
     <div class="app-card">${resume ? tag(resume.status === 'final' ? 'Done' : 'Draft', resume.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Tailored resume</b><span class="small muted">${resume ? `${esc(resume.checks?.length ? resume.checks[0] : 'Every line traced to your profile.')}` : 'Built only from your profile.'}</span>${resume ? `<a href="#/doc/${resume.id}">Review</a>` : ''}</div>
     <div class="app-card">${letter ? tag(letter.checks?.length ? 'Check' : letter.status === 'final' ? 'Done' : 'Draft', letter.checks?.length ? 'att' : letter.status === 'final' ? 'good' : 'att') : tag('Not yet', 'muted')}<b>Cover letter</b><span class="small muted">${letter ? esc(letter.checks?.length ? letter.checks.join(' ') : 'In your voice, every fact checked.') : 'In your voice.'}</span>${letter ? `<a href="#/doc/${letter.id}">Review</a>` : ''}</div>
     <div class="app-card">${tag('Your call', 'att')}<b>Form answers</b><span class="small muted">Saved answers are filled in for you. Anything personal you haven’t saved, we ask you.</span><a href="#/answers">Your saved answers</a></div>
   </div>
   <div class="row">
-    ${resume ? `<button class="btn primary big" data-act="apply">Open and fill application</button>` : `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft application</button>`}
+    ${!resume ? `<button class="btn primary big" data-act="make" data-busy="Writing your application…">Draft application</button>` : sent(t) ? `<button class="btn" data-act="apply">Open the application again</button>` : `<button class="btn primary big" data-act="apply">Open and fill application</button>`}
     ${resume ? '<button class="btn" data-act="make" data-busy="Writing…">Make a new version</button>' : ''}
-    <button class="btn secondary" data-act="cheat">Make interview cheat sheet</button>
+    ${sent(t) ? `<button class="btn secondary" data-act="cheat">${t.status === 'interviewing' ? 'Interview prep' : 'Interviewing'}</button>` : ''}
     <span data-progress="docs" class="small muted"></span>
   </div>
-  <div class="row">${t && t.status !== 'applied' ? '<button class="btn small" data-act="applied">I applied</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}<button class="btn small" data-act="no">Not for me</button></div>
+  <div class="row">${resume && !sent(t) && !t?.openedAt ? '<button class="btn small" data-act="applied">I already sent it</button>' : ''}${!t ? '<button class="btn small" data-act="save">Save to tracker</button>' : ''}${sent(t) ? '' : '<button class="btn small" data-act="no">Not for me</button>'}</div>
   </section>
 
   <section class="stack"><h2>How it fits</h2>
@@ -124,6 +125,7 @@ export async function render(root, [jobId, then], app) {
       paint();
     }),
     save: async () => { await call('tracker.add', { jobId }); toast('Saved to your tracker.'); paint(); },
+    notyet: () => toast('No rush. It stays in Ready to apply until you send it.'),
     applied: async () => { const j = await call('jobs.get', { id: jobId }); await call('tracker.status', { id: j.tracker.id, status: 'applied' }); toast('Marked as applied. We’ll remind you to follow up in a week.'); paint(); app.refresh(); },
     no: () => modal(`<h2>Not for you?</h2><p class="muted">Tell us why and we’ll show fewer like it.</p><div class="row" id="rs">${['Wrong kind of work', 'Too junior', 'Too senior', 'Pay too low', 'Location', 'Type of employer', 'Title was misleading', 'Something else'].map((r) => `<button class="chip" aria-pressed="false">${r}</button>`).join('')}</div><div class="row"><button class="btn primary" id="sn">Save</button><button class="btn" data-close>Cancel</button></div>`, {
       onMount: (m, close) => {
@@ -131,15 +133,16 @@ export async function render(root, [jobId, then], app) {
         m.querySelector('#sn').onclick = async () => { const reasons = [...m.querySelectorAll('#rs [aria-pressed=true]')].map((c) => c.textContent.replace(/^✓\s*/, '')); const r = await call('jobs.rate', { id: jobId, value: 'no', reasons }); close(); toast(r.newRules?.length ? `Learned: ${r.newRules[0].text}` : 'Got it. We’ll show fewer like this.'); app.go('#/dashboard'); };
       },
     }),
-    cheat: async (b) => { const iv = await call('interviews.forJob', { jobId }); app.go(`#/interview/${iv.id}`); void b; },
+    // Interviewing (Emily, December 23): moves the job to Interviewing and opens its interview, where the cheat sheet is made.
+    cheat: async (b) => { const iv = await call('interviews.forJob', { jobId }); app.refresh(); app.go(`#/interview/${iv.id}`); void b; },
     apply: async () => {
       const j = await call('jobs.get', { id: jobId });
       modal(`<h2>Apply</h2><ol class="stack-s" style="padding-left:20px;margin:0">
 <li>Download your files: ${j.documents.filter((d) => d.status).slice(0, 2).map((d) => `<a href="#/doc/${d.id}" data-close>${esc(d.file)}.pdf</a>`).join(' and ')}.</li>
 <li>Open the application. With the Margo browser extension, press its button on the form to fill it in. <a href="#/help/extension" data-close>Set up the extension</a></li>
 <li>Check everything, answer anything marked “needs you”, and press submit yourself.</li>
-<li>Come back and press <b>I applied</b> (the extension does this for you).</li></ol>
-<div class="row"><button class="btn primary" id="open">Open the application</button><button class="btn" data-close>Close</button></div>`, { onMount: (m) => { m.querySelector('#open').onclick = () => aw.open(j.url); } });
+<li>Come back and tell us you sent it (the extension does this for you when you press “I submitted it”).</li></ol>
+<div class="row"><button class="btn primary" id="open">Open the application</button><button class="btn" data-close>Close</button></div>`, { onMount: (m, close) => { m.querySelector('#open').onclick = async () => { aw.open(j.url); try { await call('tracker.opened', { jobId }); } catch {} close(); paint(); app.refresh(); }; } });
     },
   });
   async function saveText() {
@@ -153,3 +156,22 @@ export async function render(root, [jobId, then], app) {
 }
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const trLabel = (s) => ({ found: 'Found', saved: 'Saved', ready: 'Ready to apply', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', negotiating: 'Negotiating', rejected: 'Not moving forward', skipped: 'Skipped', closed: 'Closed' })[s] || s;
+
+// Where the application stands (Emily, December 23: "understand when someone has applied and when they still need to fill out the application").
+const SENT = ['applied', 'interviewing', 'offer', 'negotiating', 'rejected'];
+function sent(t) { return Boolean(t && SENT.includes(t.status)); }
+function appState(t, resume) {
+  const day = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const step = !resume ? 1 : sent(t) ? 3 : 2;
+  const steps = ['Files made', 'Fill in and send the application', 'Applied'];
+  const bar = `<ol class="app-steps">${steps.map((x, i) => `<li class="${i + 1 < step || step === 3 ? 'done' : i + 1 === step ? 'now' : ''}"><span>${i + 1 < step || step === 3 ? '✓' : i + 1}</span>${esc(x)}</li>`).join('')}</ol>`;
+  let note = '';
+  if (step === 1) note = '<p class="small muted">Draft your application and we’ll make the resume and cover letter for this job.</p>';
+  else if (step === 2 && t?.openedAt) note = `<div class="app-ask"><b>You opened the application on ${esc(day(t.openedAt))}. Did you send it?</b><div class="row"><button class="btn small primary" data-act="applied">Yes, I sent it</button><button class="btn small" data-act="notyet">Not yet</button></div></div>`;
+  else if (step === 2) note = '<p class="small muted"><b>Not sent yet.</b> Your files are ready. Next: open the application, fill it in and send it.</p>';
+  else {
+    const fu = (t.followUps || []).find((f) => !f.done);
+    note = `<p class="small muted"><b>Sent ${esc(day(t.dateApplied))}.</b> ${t.status === 'applied' ? (fu ? `We’ll remind you to follow up ${esc(day(fu.due))}.` : 'Waiting to hear back.') : `Now: ${esc(trLabel(t.status))}.`}</p>`;
+  }
+  return `<div class="app-state">${bar}${note}</div>`;
+}

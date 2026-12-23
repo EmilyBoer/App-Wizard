@@ -12,7 +12,7 @@ export async function render(root, params, app, name) {
 <div class="row"><label class="btn">Add from a calendar invite (.ics)<input type="file" class="sr" id="ics" accept=".ics,text/calendar"></label><button class="btn primary" data-act="add">Got an interview? Add it</button></div></div>
 <section class="stack"><h2>Coming up</h2>${upcoming.length ? upcoming.map((i) => card(i, true)).join('') : '<p class="muted small">No interviews scheduled. When you get one, add it here or press Make cheat sheet on the job.</p>'}</section>
 ${past.length ? `<section class="stack"><h2>Past</h2><div class="grid">${past.map((i) => card(i)).join('')}</div></section>` : ''}
-<p class="small muted">Tip: on any job, press <b>Make interview cheat sheet</b> and it shows up here. Calendar connections (Google, Outlook) are coming later.</p>
+<p class="small muted">Tip: on a job you’ve applied to, press <b>Interviewing</b> and it shows up here, ready for a cheat sheet. Calendar connections (Google, Outlook) are coming later.</p>
 </div>`;
     root.querySelector('#ics').onchange = async (e) => { const [f] = await readFiles(e.target.files); try { const added = await call('interviews.fromIcs', { text: atob(f.data) }); toast(`Added ${added.length} interview${added.length > 1 ? 's' : ''}.${added.some((a) => !a.trackerId) ? ' Link it to a job so the cheat sheet knows the role.' : ''}`); } catch (ex) { toast(ex.message, true); } paint(); };
     root.__tracker = tr.list;
@@ -119,7 +119,7 @@ function cheatPage(i, c) {
   return `<div class="page cheat-page">
 <a href="#/interviews" class="small">← Interviews</a>
 <div class="head"><div><div class="eyebrow">${esc(when(i.start))}${i.round ? ` · ${esc(i.round)}` : ''}${i.with ? ` · ${esc(i.with)}` : ''}</div><h1>${esc(i.role || 'Interview')}${i.company ? ` · ${esc(i.company)}` : ''}</h1></div>
-<div class="row"><button class="btn" data-act="edit">Edit details</button><button class="btn" data-act="practice">Practice with Margo</button><button class="btn ${c ? '' : 'primary'}" data-act="make" data-busy="Researching and writing…">${c ? 'Make it again' : 'Make cheat sheet'}</button><button class="btn" data-act="print">Print</button></div></div>
+<div class="row"><button class="btn" data-act="edit">Edit details</button><button class="btn" data-act="practice">Practice with Margo</button><button class="btn ${c ? '' : 'primary'}" data-act="make" data-busy="Researching and writing…">${c ? 'Make it again' : 'Make cheat sheet'}</button></div></div>
 <span data-progress="cheat" class="small muted"></span>
 ${c ? '<div class="note info"><b>There’s a fuller cheat sheet now.</b> This one uses the older, shorter format. Press <b>Make it again</b> for the new version: research on the company and the person you’re meeting, 20+ questions with answers, and more.</div>' : ''}
 ${c?.researchNote ? `<div class="note att">${esc(c.researchNote)}</div>` : ''}
@@ -209,7 +209,7 @@ ${(q.tips || []).map((t) => `<p class="cs-tip"><b>${esc(t.label)}:</b> ${esc(t.t
   return `<div class="page cheat2">
 <a href="#/interviews" class="small">← Interviews</a>
 <div class="head"><div><div class="eyebrow">${esc([i.round, i.with].filter(Boolean).join(' · ') || 'Interview')}</div><h1>${esc(i.company || '')}${i.company ? ': ' : ''}your ${mins ? `${mins} minutes` : 'interview'} with ${esc(first)}</h1>${c.subtitle ? `<p class="muted">${esc(c.subtitle)}</p>` : ''}</div>
-<div class="row"><button class="btn secondary" data-act="practice">Practice with Margo</button><button class="btn secondary" data-act="edit">Edit details</button><button class="btn link" data-act="make" data-busy="Researching and writing…">Make it again</button><button class="btn link" data-act="print">Print</button></div></div>
+<div class="row"><button class="btn secondary" data-act="practice">Practice with Margo</button><button class="btn secondary" data-act="edit">Edit details</button><button class="btn link" data-act="make" data-busy="Researching and writing…">Make it again</button></div></div>
 <span data-progress="cheat" class="small muted"></span>
 ${c.researchNote ? `<div class="note att">${esc(c.researchNote)}</div>` : ''}
 <div class="cs-layout">
