@@ -1276,3 +1276,4 @@ html .modal .pick-job .pick-lines label.radio + label.radio { border-top: 1px so
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 @media (max-width: 700px) { .ext-row { grid-template-columns: 1fr; padding: 14px 16px; } .ext-step { padding: 16px; } }
 .ext-step > div > .btn { align-self: flex-start; }
+.job-acts { flex-wrap: wrap; row-gap: 8px; }

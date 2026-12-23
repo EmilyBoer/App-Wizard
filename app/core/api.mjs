@@ -197,7 +197,7 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
       return {
         account: session.account, setup: { ...setup, steps: SETUP_STEPS },
         hasKey: Boolean(settings.claudeKey || process.env.ANTHROPIC_API_KEY), builtInKey: !settings.claudeKey && Boolean(process.env.ANTHROPIC_API_KEY), sharedKey: Boolean(process.env.ANTHROPIC_API_KEY),
-        counts, followUps: dueFollowUps(tracker), lastFetch: jobs.lastFetch, newJobs: ((tracked) => jobs.list.filter((j) => !j.rated && !j.hiddenBecause && !tracked.has(j.id) && (j.score == null || j.score >= 25)).length)(new Set(tracker.list.filter((t) => t.status !== 'found').map((t) => t.jobId))),
+        counts, followUps: dueFollowUps(tracker), lastFetch: jobs.lastFetch, newJobs: ((made) => jobs.list.filter((j) => !j.rated && !j.hiddenBecause && !made.has(j.id) && !['saved', 'ready', 'applied', 'interviewing', 'offer', 'negotiating', 'rejected', 'closed'].includes(findDuplicate(tracker, j)?.status) && (j.score == null || j.score >= 25)).length)(new Set(s.get('documents').list.map((d) => d.jobId))),
         pending: pendingCount(profile), learning: learningSummary(s.get('learning')), lastBatch: settings.lastBatch || null,
       };
     },
@@ -789,7 +789,11 @@ export function createApi({ base, fetchImpl = fetch, claudeFactory = makeClaude,
     'jobs.list': ({ view = 'matches' } = {}) => {
       const js = store().get('jobs');
       const list = view === 'hidden' ? js.list.filter((j) => j.hiddenBecause) : js.list.filter((j) => !j.hiddenBecause && (view === 'all' || !['no'].includes(j.rated)));
-      return { jobs: list.map(slimJob), lastFetch: js.lastFetch, report: js.report, hiddenCount: js.list.filter((j) => j.hiddenBecause).length };
+      // A job already on Your journey (or with an application made) is never a new match, even when the
+      // journey entry points at another copy of the same job (Emily, December 23: one showed in both places).
+      const tracker = store().get('tracker'), made = new Set(store().get('documents').list.map((d) => d.jobId));
+      const inJourney = (j) => made.has(j.id) || ['saved', 'ready', 'applied', 'interviewing', 'offer', 'negotiating', 'rejected', 'closed'].includes(findDuplicate(tracker, j)?.status);
+      return { jobs: list.map((j) => ({ ...slimJob(j), inJourney: inJourney(j) })), lastFetch: js.lastFetch, report: js.report, hiddenCount: js.list.filter((j) => j.hiddenBecause).length };
     },
     'jobs.get': ({ id: jid }) => { const j = jobById(jid); const t = findDuplicate(store().get('tracker'), j); const docs = store().get('documents').list.filter((d) => d.jobId === jid); return { ...j, payText: j.pay ? payLabel(j.pay) : '', tracker: t || null, documents: docs.map(slimDoc) }; },
     'jobs.addLink': async ({ url, title, company, text }) => {
