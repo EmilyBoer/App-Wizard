@@ -44,10 +44,19 @@ ${shown.map((t) => `<tr><td><b>${esc(t.title)}</b><br><span class="small muted">
       const t = root.__list.find((x) => x.id === b.dataset.id);
       // Emily, December 20: for jobs with a page, a short pop-up (no status, follow-ups or notes) that links to the full job page.
       if (t.jobId) return modal(`<div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div>
-${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}
+${stageBar(t)}
+${nextStep(t)}
+${t.rationale ? `<div class="note muted"><b>How it fits:</b> ${esc(t.rationale)}</div>` : ''}
 <div class="stack-s"><b class="small">Files</b><span class="small">${t.resumeDocId ? `<a href="#/doc/${t.resumeDocId}" data-close>${esc(t.resumeFile || 'Resume')}</a>` : 'No resume made yet.'}${t.letterDocId ? `<br><a href="#/doc/${t.letterDocId}" data-close>${esc(t.letterFile || 'Cover letter')}</a>` : ''}</span></div>
 ${t.history?.length ? `<details><summary class="small">History</summary><ul class="small">${t.history.map((h) => `<li>${esc(h.at.slice(0, 10))}: ${esc(root.__labels[h.status] || h.status)}${h.note ? ` (${esc(h.note)})` : ''}</li>`).join('')}</ul></details>` : ''}
-<div class="row"><a class="btn primary" href="#/job/${encodeURIComponent(t.jobId)}" data-close>Open the full job page</a>${['applied', 'interviewing'].includes(t.status) ? `<button class="btn secondary" id="pop-iv">${t.status === 'interviewing' ? 'Interview prep' : 'Interviewing'}</button>` : ''}<button class="btn" data-close>Close</button></div>`, { onMount: (m, close) => { const b = m.querySelector('#pop-iv'); if (b) b.onclick = async () => { const iv = await call('interviews.forJob', { jobId: t.jobId }); close(); app.refresh?.(); location.hash = `#/interview/${iv.id}`; }; } });
+<div class="row"><a class="btn primary" href="#/job/${encodeURIComponent(t.jobId)}" data-close>Open the full job page</a><button class="btn" data-close>Close</button></div>`, { onMount: (m, close) => {
+        const done = () => { close(); app.refresh?.(); location.hash = location.hash; render(root, _p, app, name); };
+        const on2 = (sel, fn) => { const b = m.querySelector(sel); if (b) b.onclick = fn; };
+        on2('#pop-iv', async () => { const iv = await call('interviews.forJob', { jobId: t.jobId }); close(); app.refresh?.(); location.hash = `#/interview/${iv.id}`; });
+        on2('#pop-open', async () => { if (t.url) window.open(t.url, '_blank', 'noopener'); await call('tracker.opened', { jobId: t.jobId }); done(); });
+        on2('#pop-sent', async () => { await call('tracker.status', { id: t.id, status: 'applied' }); toast('Marked as sent. We’ll remind you to follow up in a week.'); done(); });
+        on2('#pop-notyet', () => { toast('No rush. It stays in Ready to apply until you send it.'); close(); });
+      } });
       modal(`<div class="row between"><div>${tag(root.__labels[t.status], STATUS_TAG[t.status])}<h2 style="margin-top:6px">${esc(t.title)}</h2><div class="muted">${esc([t.company, t.location, t.salary].filter(Boolean).join(' · '))}</div></div></div>
 
 ${t.rationale ? `<div class="note muted"><b>Why it fit:</b> ${esc(t.rationale)}</div>` : ''}
@@ -76,3 +85,23 @@ function nextFollow(t, today) {
 
 // Status follows what people do (Draft, I applied, …), so the table shows it as a tag, not a dropdown (Emily, December 20).
 function shortDate(d) { if (!d) return ''; const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ''; const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1]; return `${mon} ${Number(m[3])}${m[1] !== String(new Date().getFullYear()) ? `, ${m[1]}` : ''}`; }
+
+// Where the job is on the journey, in the pop-up (Emily, December 23: "this should then show the interview step").
+function stageBar(t) {
+  const STAGES = [['saved', 'Saved'], ['ready', 'Ready to apply'], ['applied', 'Applied'], ['interviewing', 'Interviewing'], ['negotiating', 'Negotiating']];
+  const at = Math.max(0, STAGES.findIndex(([k]) => k === (t.status === 'offer' ? 'negotiating' : t.status)));
+  if (!STAGES.some(([k]) => k === t.status || (t.status === 'offer' && k === 'negotiating'))) return '';
+  return `<ol class="app-steps journey-steps">${STAGES.map(([, l], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span>${i < at ? '✓' : i + 1}</span>${esc(l)}</li>`).join('')}</ol>`;
+}
+
+// The step they're on, with its action (Emily, December 23: "the interview step if that's where it is, or the application step if that's where we are").
+function nextStep(t) {
+  const day = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  const box = (text, btns) => `<div class="pop-next"><span>${text}</span><div class="row">${btns}</div></div>`;
+  if (t.status === 'saved') return box('<b>Next: make the application.</b> We write the resume and cover letter for this job.', `<a class="btn small primary" href="#/job/${encodeURIComponent(t.jobId)}/draft" data-close>Create application</a>`);
+  if (t.status === 'ready' && t.openedAt) return box(`<b>You opened the application on ${esc(day(t.openedAt))}. Did you send it?</b>`, '<button class="btn small primary" id="pop-sent">Yes, I sent it</button><button class="btn small" id="pop-notyet">Not yet</button>');
+  if (t.status === 'ready') return box('<b>Next: fill in and send the application.</b> Your files are ready.', `${t.url ? '<button class="btn small primary" id="pop-open">Open and fill application</button>' : ''}<button class="btn small" id="pop-sent">I already sent it</button>`);
+  if (t.status === 'applied') { const fu = (t.followUps || []).find((f) => !f.done); return box(`<b>Sent${t.dateApplied ? ` ${esc(day(t.dateApplied))}` : ''}.</b> ${fu ? `Follow up ${esc(day(fu.due))} if you haven’t heard back.` : 'Waiting to hear back.'} Got an interview?`, '<button class="btn small primary" id="pop-iv">Interviewing</button>'); }
+  if (t.status === 'interviewing') return box('<b>Next: get ready for the interview.</b> Your cheat sheet, practice and notes live there.', '<button class="btn small primary" id="pop-iv">Interview prep</button>');
+  return '';
+}
