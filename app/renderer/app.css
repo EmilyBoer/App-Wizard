@@ -1290,3 +1290,7 @@ html .modal .pick-job .pick-lines label.radio + label.radio { border-top: 1px so
 .journey-steps li { font-size: 13px; padding: 4px 12px 4px 4px; } .journey-steps li span { width: 22px; height: 22px; }
 .pop-next { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--plum-night); }
 .pop-next > span { font-size: 15px; line-height: 1.45; }
+/* Design page section list: plain checkboxes, no pill around them (Emily, December 23). */
+html .dz-body label.radio { border: 0 !important; padding: 0 !important; background: none !important; min-height: 0; box-shadow: none !important; border-radius: 0; }
+/* Smaller corners on the template pictures and the preview page (Emily, December 23). */
+.dz-thumb .dz-mini { border-radius: 4px !important; }
